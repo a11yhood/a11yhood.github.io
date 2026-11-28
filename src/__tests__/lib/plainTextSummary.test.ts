@@ -84,7 +84,7 @@ describe('createPlainTextSummary', () => {
     [
       'an autolink URL',
       'Visit <https://example.com> today.',
-      'Visit today.',
+      'Visit example.com today.',
     ],
     [
       'tables, thematic breaks and setext headings',
@@ -103,6 +103,39 @@ describe('createPlainTextSummary', () => {
 
   it('does not expose URLs from images', () => {
     expect(createPlainTextSummary('![x](https://e.com/a_(1).png)', 300)).toBe('')
+  })
+
+  it('keeps bare URLs including their path, without the scheme', () => {
+    expect(
+      createPlainTextSummary('Our site is https://example.org/path, join.', 300)
+    ).toBe('Our site is example.org/path, join.')
+    expect(createPlainTextSummary('<https://example.org/path>', 300)).toBe(
+      'example.org/path'
+    )
+  })
+
+  it('keeps spaces at Markdown hard breaks and between HTML blocks', () => {
+    expect(createPlainTextSummary('line one  \nline two\n\nnext paragraph', 300)).toBe(
+      'line one line two next paragraph'
+    )
+    expect(createPlainTextSummary('a<br>b<div>one</div><div>two</div>', 300)).toBe(
+      'a b one two'
+    )
+  })
+
+  it('removes style and script contents', () => {
+    expect(
+      createPlainTextSummary(
+        'Hi\n\n<style>.a{color:red}</style><script>alert("x")</script>',
+        300
+      )
+    ).toBe('Hi')
+  })
+
+  it('does not discard most of a no-space summary when an early space is present', () => {
+    expect(createPlainTextSummary('A 你好世界，这是中文内容，应该继续显示', 10)).toBe(
+      'A 你好世界，这是中...'
+    )
   })
 
   it('does not split a joined emoji when truncating', () => {
