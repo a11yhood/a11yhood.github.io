@@ -2,7 +2,6 @@ import { BlogPost } from '@/lib/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Star, ArrowRight } from '@phosphor-icons/react'
-import { createPlainTextSummary } from '@/lib/plainTextSummary'
 
 type BlogPostListProps = {
   posts: BlogPost[]
@@ -158,14 +157,12 @@ function BlogPostCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {post.excerpt?.trim() ? (
-          <p className="text-sm text-foreground">
-            {createPlainTextSummary(post.excerpt, 300)}
-          </p>
+        {post.excerpt ? (
+          <p className="text-sm text-foreground">{post.excerpt}</p>
         ) : (
-          <p className="text-sm text-muted-foreground line-clamp-3">
-            {createPlainTextSummary(post.content, 300)}
-          </p>
+          <div className="text-sm text-muted-foreground prose prose-sm dark:prose-invert max-w-none line-clamp-3">
+            <div className="whitespace-pre-wrap">{post.content.substring(0, 300)}</div>
+          </div>
         )}
 
         {post.tags && post.tags.length > 0 && (
