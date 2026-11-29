@@ -9,6 +9,10 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Changed
+
+- CI: documentation-only PRs no longer need the full backend suite, and adding an unrelated label no longer reports a passing `test-with-backend` check.
+
 ## [0.6.2] - 2026-11-28
 
 ### Added

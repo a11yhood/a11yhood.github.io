@@ -16,16 +16,54 @@ on:
 permissions:
   contents: read
   issues: write
-
-# Every run resets and writes to the one shared backend-test database, which
-# caps each table at DEV_MODE_MAX_ROWS_PER_TABLE rows. Queue runs (never cancel
-# one mid-flight) so they can't wipe or fill each other's data.
-concurrency:
-  group: backend-test-db
-  cancel-in-progress: false
+  pull-requests: read
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      - name: Check whether anything besides documentation changed
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          FILE_COUNT: ${{ github.event.pull_request.changed_files }}
+          # Files that cannot affect the app or its tests. Anything else runs the suite.
+          DOCS_ONLY: '^([^/]+\.md|LICENSE|\.github/[^/]+\.md|\.github/(ISSUE_TEMPLATE|agents|instructions|prompts)/.*)$'
+        run: |
+          set -euo pipefail
+          code=true
+
+          # The files API lists at most 3000 files, so larger PRs always run.
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$FILE_COUNT" -lt 3000 ]; then
+            # Include the old path of a renamed file, so moving code into docs still runs.
+            files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            if [ -n "$files" ] && ! grep -qvE "$DOCS_ONLY" <<< "$files"; then
+              code=false
+              echo "Only documentation changed; the full backend suite is not needed."
+            fi
+          fi
+
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   test-with-backend:
+    needs: changes
+    # Runs even if the file check fails; the suite is then treated as needed.
+    if: ${{ !cancelled() }}
+    # Adding an unrelated label must not report a new "test-with-backend" result,
+    # which would replace an earlier failure, so that event runs under another name.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run-full-backend' && 'ignored label event' || 'test-with-backend' }}
+    # Every run resets and writes to the one shared backend-test database, which
+    # caps each table at DEV_MODE_MAX_ROWS_PER_TABLE rows. Queue runs (never cancel
+    # one mid-flight) so they can't wipe or fill each other's data. Runs that don't
+    # touch the database get their own group so they don't wait.
+    concurrency:
+      group: ${{ (needs.changes.outputs.code == 'false' || (github.event.action == 'labeled' && github.event.label.name != 'run-full-backend')) && format('no-db-{0}', github.run_id) || 'backend-test-db' }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     env:
       FULL_BACKEND_TRIGGER_LABEL: run-full-backend
@@ -38,6 +76,7 @@ jobs:
           EVENT_LABEL: ${{ github.event.label.name || '' }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name || '' }}
           BASE_REPO: ${{ github.repository }}
+          CODE_CHANGED: ${{ needs.changes.outputs.code }}
         run: |
           should_run=true
           reason=""
@@ -49,6 +88,9 @@ jobs:
             elif [ "$EVENT_ACTION" = "labeled" ] && [ "$EVENT_LABEL" != "$FULL_BACKEND_TRIGGER_LABEL" ]; then
               should_run=false
               reason="unrelated-label"
+            elif [ "$CODE_CHANGED" = "false" ]; then
+              should_run=false
+              reason="docs-only"
             fi
           fi
 
@@ -63,6 +105,8 @@ jobs:
             echo "Maintainers can run this workflow manually (workflow_dispatch) on a trusted ref if needed."
           elif [ "${{ steps.gate.outputs.reason }}" = "unrelated-label" ]; then
             echo "Label event did not add '${FULL_BACKEND_TRIGGER_LABEL}'; skipping full backend suite."
+          elif [ "${{ steps.gate.outputs.reason }}" = "docs-only" ]; then
+            echo "Documentation-only PR: the full backend suite is not needed."
           else
             echo "Full backend suite is not applicable for this event."
           fi

@@ -202,7 +202,7 @@ verification.
 
 ### Full Backend Test Validation
 
-The full backend-capable suite is intentionally manual-triggered:
+The full backend-capable suite is intentionally manual-triggered. PRs that change only documentation don't need it: `test-with-backend` passes without running tests. Every other PR needs the suite.
 
 - Internal PRs: add label `run-full-backend` to trigger [`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml).
 - Fork PRs: maintainers can comment `/run-full-backend`; [`.github/workflows/full-backend-from-comment.yml`](.github/workflows/full-backend-from-comment.yml) dispatches the full suite on the PR merge ref.
