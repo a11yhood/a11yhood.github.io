@@ -372,7 +372,7 @@ When opening or reviewing PRs, use the checklist in
 
 ### Which PRs need the full suite
 
-A PR that changes only documentation passes `test-with-backend` without running tests, and needs no label. Documentation means top-level `.md` files, `LICENSE`, `.md` files directly in `.github/`, and the contents of `.github/ISSUE_TEMPLATE/`, `agents/`, `instructions/` and `prompts/`. Every other change, including `public/`, dependencies, configuration and workflows, needs the suite.
+A PR that changes only documentation passes `test-with-backend` without running tests, and needs no label. Documentation means top-level `.md` files, `LICENSE`, `.md` files directly in `.github/`, and the contents of `.github/ISSUE_TEMPLATE/`, `.github/agents/`, `.github/instructions/` and `.github/prompts/`. Every other change, including `public/`, dependencies, configuration and workflows, needs the suite.
 
 ### Internal PRs (same-repo branches)
 
