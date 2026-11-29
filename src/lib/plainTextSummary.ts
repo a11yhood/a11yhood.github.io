@@ -18,8 +18,13 @@ function markdownToPlainText(markdown: string): string {
   // text and image links already have useful labels (or are omitted by Marked).
   for (const link of document.querySelectorAll('a')) {
     const href = link.getAttribute('href')?.trim()
-    if (href && link.textContent?.trim() === href) {
-      link.replaceWith(href.replace(/^https?:\/\//i, ''))
+    const visibleText = link.textContent?.trim()
+    if (
+      href &&
+      visibleText &&
+      normalizeUrlForComparison(href) === normalizeUrlForComparison(visibleText)
+    ) {
+      link.replaceWith(visibleText.replace(/^https?:\/\//i, ''))
     }
   }
 
@@ -27,11 +32,20 @@ function markdownToPlainText(markdown: string): string {
 }
 
 const blockElements = new Set([
-  'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DD', 'DIV', 'DL', 'DT', 'FIELDSET',
+  'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'CENTER', 'DD', 'DETAILS', 'DIV', 'DL', 'DT',
+  'FIELDSET',
   'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
-  'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE', 'SECTION', 'TABLE',
+  'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE', 'SECTION', 'SUMMARY', 'TABLE',
   'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL',
 ])
+
+function normalizeUrlForComparison(value: string): string {
+  try {
+    return decodeURI(value)
+  } catch {
+    return value
+  }
+}
 
 function readTextWithBlockSeparators(root: Node): string {
   let text = ''

@@ -174,10 +174,11 @@ function BlogPostCard({
         {post.tags && post.tags.length > 0 && (
           <ul className="flex gap-2 flex-wrap">
             {post.tags.map((tag) => (
-	    <li>
-              <Badge key={tag} variant="secondary" className="text-xs">
-                {tag}
-              </Badge></li>
+              <li key={tag}>
+                <Badge variant="secondary" className="text-xs">
+                  {tag}
+                </Badge>
+              </li>
             ))}
           </ul>
         )}

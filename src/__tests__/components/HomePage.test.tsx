@@ -124,6 +124,8 @@ describe('HomePage', () => {
 
     expect(screen.queryByText('https://example.com/banner.png')).not.toBeInTheDocument()
     expect(screen.queryByText('Test content')).not.toBeInTheDocument()
+    const postLink = screen.getByRole('link', { name: /test post/i })
+    expect(postLink.querySelector('[data-slot="card-description"]')).not.toBeInTheDocument()
   })
 
   it('renders sections once in reading order and uses desktop grid placement classes', () => {

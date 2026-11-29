@@ -114,6 +114,15 @@ describe('createPlainTextSummary', () => {
     )
   })
 
+  it('normalizes encoded URL hrefs before matching visible URL text', () => {
+    expect(
+      createPlainTextSummary(
+        '[https://example.com/café](https://example.com/café) and [https://en.wikipedia.org/wiki/A|B](https://en.wikipedia.org/wiki/A|B)',
+        300
+      )
+    ).toBe('example.com/café and en.wikipedia.org/wiki/A|B')
+  })
+
   it('keeps spaces at Markdown hard breaks and between HTML blocks', () => {
     expect(createPlainTextSummary('line one  \nline two\n\nnext paragraph', 300)).toBe(
       'line one line two next paragraph'
@@ -121,6 +130,15 @@ describe('createPlainTextSummary', () => {
     expect(createPlainTextSummary('a<br>b<div>one</div><div>two</div>', 300)).toBe(
       'a b one two'
     )
+  })
+
+  it('separates details, summary, and center block content', () => {
+    expect(
+      createPlainTextSummary(
+        'Before<details><summary>More</summary>Hidden</details><center>Centered</center>Next',
+        300
+      )
+    ).toBe('Before More Hidden Centered Next')
   })
 
   it('removes style and script contents', () => {
