@@ -82,7 +82,7 @@ pixi --version
 ```
 ### Using Pixi
 
-Pixi provides the pinned Node version and the project tasks defined in `pixi.toml` (`pixi task list` shows them all). Prefer `pixi run <task>`; inside `pixi shell` the equivalent npm scripts also work. See [DEVELOPMENT.md](DEVELOPMENT.md) for the full local-development guide.
+Pixi provides Node.js 24 (the version CI and Vercel also use) and the project tasks defined in `pixi.toml` (`pixi task list` shows them all). Prefer `pixi run <task>`; inside `pixi shell` the equivalent npm scripts also work. See [DEVELOPMENT.md](DEVELOPMENT.md) for the full local-development guide.
 
 ### Installation
 
@@ -202,7 +202,7 @@ verification.
 
 ### Full Backend Test Validation
 
-The full backend-capable suite is intentionally manual-triggered:
+The full backend-capable suite is intentionally manual-triggered. PRs that change only documentation don't need it: `test-with-backend` passes without running tests. Every other PR needs the suite.
 
 - Internal PRs: add label `run-full-backend` to trigger [`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml).
 - Fork PRs: maintainers can comment `/run-full-backend`; [`.github/workflows/full-backend-from-comment.yml`](.github/workflows/full-backend-from-comment.yml) dispatches the full suite on the PR merge ref.
