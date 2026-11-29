@@ -91,6 +91,9 @@ export function HomePage({ products, blogPosts, blogPostsLoading, ratings, onRat
           const displayDate = post.publishDate
             ? new Date(post.publishDate)
             : new Date(post.publishedAt || post.createdAt)
+          const excerptSummary = post.excerpt
+            ? createPlainTextSummary(post.excerpt, EXCERPT_MAX_LENGTH)
+            : ''
 
           return (
             <Link
@@ -121,9 +124,9 @@ export function HomePage({ products, blogPosts, blogPostsLoading, ratings, onRat
                       })}
                     </time>
                   </div>
-                  {post.excerpt && (
+                  {excerptSummary && (
                     <CardDescription className="text-base mt-2">
-                      {createPlainTextSummary(post.excerpt, EXCERPT_MAX_LENGTH)}
+                      {excerptSummary}
                     </CardDescription>
                   )}
                 </CardHeader>

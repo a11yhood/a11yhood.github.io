@@ -12,15 +12,67 @@ function markdownToPlainText(markdown: string): string {
   const html = summaryMarkdown.parse(markdown, { async: false })
   const document = new DOMParser().parseFromString(html, 'text/html')
 
-  // A bare autolink has no useful label; do not leak its URL into a summary.
+  document.querySelectorAll('script, style').forEach((element) => element.remove())
+
+  // Keep bare URLs readable but avoid repeating their scheme. Descriptive link
+  // text and image links already have useful labels (or are omitted by Marked).
   for (const link of document.querySelectorAll('a')) {
     const href = link.getAttribute('href')?.trim()
-    if (href && link.textContent?.trim() === href) {
-      link.replaceWith(' ')
+    const visibleText = link.textContent?.trim()
+    if (
+      href &&
+      visibleText &&
+      normalizeUrlForComparison(href) === normalizeUrlForComparison(visibleText)
+    ) {
+      link.replaceWith(visibleText.replace(/^https?:\/\//i, ''))
     }
   }
 
-  return (document.body.textContent ?? '').replace(/\s+/g, ' ').trim()
+  return readTextWithBlockSeparators(document.body).replace(/\s+/g, ' ').trim()
+}
+
+const blockElements = new Set([
+  'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'CENTER', 'DD', 'DETAILS', 'DIV', 'DL', 'DT',
+  'FIELDSET',
+  'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+  'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE', 'SECTION', 'SUMMARY', 'TABLE',
+  'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL',
+])
+
+function normalizeUrlForComparison(value: string): string {
+  try {
+    return decodeURI(value)
+  } catch {
+    return value
+  }
+}
+
+function readTextWithBlockSeparators(root: Node): string {
+  let text = ''
+
+  const visit = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.textContent ?? ''
+      return
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_NODE) return
+
+    const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : undefined
+    const isBlock = Boolean(element && blockElements.has(element.tagName))
+    if (isBlock && text && !/\s$/.test(text)) text += ' '
+
+    if (element?.tagName === 'BR') {
+      text += ' '
+    } else {
+      node.childNodes.forEach(visit)
+    }
+
+    if (isBlock && text && !/\s$/.test(text)) text += ' '
+  }
+
+  visit(root)
+  return text
 }
 
 function graphemes(text: string): string[] {
@@ -69,7 +121,8 @@ function truncateAtWordBoundary(text: string, maxLength: number): string {
     return cut.replace(/[\s.,;:!?-]+$/, '') + '...'
   }
   const lastSpace = cut.lastIndexOf(' ')
-  // Prefer the last whole word; fall back to a grapheme-safe cut for one long word.
-  const base = lastSpace > 0 ? cut.slice(0, lastSpace) : cut
+  // Prefer a nearby word boundary, but don't discard a long CJK/no-space run
+  // just because it contains an early space near the beginning.
+  const base = lastSpace >= Math.floor(maxLength * 0.75) ? cut.slice(0, lastSpace) : cut
   return base.replace(/[\s.,;:!?-]+$/, '') + '...'
 }

@@ -111,6 +111,23 @@ describe('HomePage', () => {
     expect(screen.getByText('Read bold docs today.')).toBeInTheDocument()
   })
 
+  it('omits the home-page description when an image-only excerpt has no text', () => {
+    const blogPosts = [
+      createMockBlogPost({ excerpt: '![banner](https://example.com/banner.png)' }),
+    ]
+
+    render(
+      <MemoryRouter>
+        <HomePage products={[]} {...defaultProps} blogPosts={blogPosts} />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByText('https://example.com/banner.png')).not.toBeInTheDocument()
+    expect(screen.queryByText('Test content')).not.toBeInTheDocument()
+    const postLink = screen.getByRole('link', { name: /test post/i })
+    expect(postLink.querySelector('[data-slot="card-description"]')).not.toBeInTheDocument()
+  })
+
   it('renders sections once in reading order and uses desktop grid placement classes', () => {
     const products = [createMockProduct({ id: 'p1', name: 'Product 1', tags: [FEATURED_TAG] })]
     const blogPosts = [createMockBlogPost({ title: 'Only Post', slug: 'only-post' })]

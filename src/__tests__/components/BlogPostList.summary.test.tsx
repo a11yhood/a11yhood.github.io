@@ -51,4 +51,50 @@ describe('BlogPostList summary fallback', () => {
     expect(summary.tagName).toBe('P')
     expect(summary.textContent).not.toContain('https://')
   })
+
+  it('falls back to the post body when the excerpt contains no visible text', () => {
+    const post: BlogPost = {
+      id: 'post-image-excerpt',
+      title: 'Image excerpt',
+      slug: 'image-excerpt',
+      content: 'A readable post body.',
+      excerpt: '![banner](https://example.com/banner.png)',
+      authorId: 'author-1',
+      authorName: 'Author',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      publishedAt: '2026-01-01T00:00:00Z',
+      published: true,
+    }
+
+    render(<BlogPostList posts={[post]} />)
+
+    expect(screen.getByText('A readable post body.')).toBeInTheDocument()
+    expect(screen.queryByText('https://example.com/banner.png')).not.toBeInTheDocument()
+  })
+
+  it('keeps long excerpts in full while converting them to plain text', () => {
+    const excerpt = `**${Array.from({ length: 50 }, () => 'Readable').join(' ')}**`
+    const post: BlogPost = {
+      id: 'post-long-excerpt',
+      title: 'Long excerpt',
+      slug: 'long-excerpt',
+      content: 'Full post body.',
+      excerpt,
+      authorId: 'author-1',
+      authorName: 'Author',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      publishedAt: '2026-01-01T00:00:00Z',
+      published: true,
+    }
+
+    render(<BlogPostList posts={[post]} />)
+
+    const summary = screen.getByText(
+      (_content, element) =>
+        element?.tagName === 'P' && element.classList.contains('text-foreground')
+    )
+    expect(summary.textContent).toBe(Array.from({ length: 50 }, () => 'Readable').join(' '))
+  })
 })
