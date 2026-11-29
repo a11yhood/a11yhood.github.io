@@ -359,6 +359,10 @@ Check these resources:
 - [`env.example`](env.example) and [`env.example.test`](env.example.test) - Example environment variables (copy to `.env.local` / `.env.production.local`)
 - [`.github/workflows/`](.github/workflows/) - CI/CD configuration for reference
 
+## Old GitHub Pages address
+
+The site is hosted on Vercel at `a11yhood.org`. GitHub doesn't allow the `a11yhood.github.io` Pages site to be removed, so `pages-redirect/` holds a page that sends visitors to the same path on `a11yhood.org`. To publish it, run the **Publish GitHub Pages redirect** workflow from the Actions tab on `main`.
+
 ## Full Backend Validation in CI
 
 This repository uses a manual, maintainers-in-control flow for the full backend-capable test suite.
