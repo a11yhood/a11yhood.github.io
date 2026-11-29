@@ -11,7 +11,12 @@ This file starts from the change below; prior history is not backfilled.
 
 ### Changed
 
+- Local development, CI and Vercel use Node.js 24. Node.js 20 reached end of life in April 2026. See a11yhood/a11yhood.github.io#599.
 - CI: documentation-only PRs no longer need the full backend suite, and adding an unrelated label no longer reports a passing `test-with-backend` check.
+
+### Removed
+
+- Unused Jekyll tasks and files, and the `install-node` pixi task and extra Linux package installs in CI (`npm ci` installs those packages from the lockfile).
 
 ## [0.6.2] - 2026-11-28
 

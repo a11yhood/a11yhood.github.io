@@ -82,7 +82,7 @@ pixi --version
 ```
 ### Using Pixi
 
-Pixi provides the pinned Node version and the project tasks defined in `pixi.toml` (`pixi task list` shows them all). Prefer `pixi run <task>`; inside `pixi shell` the equivalent npm scripts also work. See [DEVELOPMENT.md](DEVELOPMENT.md) for the full local-development guide.
+Pixi provides Node.js 24 (the version CI and Vercel also use) and the project tasks defined in `pixi.toml` (`pixi task list` shows them all). Prefer `pixi run <task>`; inside `pixi shell` the equivalent npm scripts also work. See [DEVELOPMENT.md](DEVELOPMENT.md) for the full local-development guide.
 
 ### Installation
 

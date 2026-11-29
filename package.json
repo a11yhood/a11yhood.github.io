@@ -2,6 +2,9 @@
     "name": "a11yhood",
     "private": true,
     "type": "module",
+    "engines": {
+        "node": "24.x"
+    },
     "scripts": {
         "dev": "vite",
         "kill": "fuser -k 5000/tcp",

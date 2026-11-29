@@ -22,7 +22,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: package-lock.json
       - name: Install dependencies
@@ -73,15 +73,13 @@ jobs:
         if: ${{ steps.preview_mode.outputs.can_use_preview_secrets != 'true' }}
         uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: package-lock.json
 
       - name: Install dependencies for fork-safe validation
         if: ${{ steps.preview_mode.outputs.can_use_preview_secrets != 'true' }}
-        run: |
-          npm ci
-          npm install --no-save @rollup/rollup-linux-x64-gnu @swc/core-linux-x64-gnu
+        run: npm ci
 
       - name: Run fork-safe reduced tests
         if: ${{ steps.preview_mode.outputs.can_use_preview_secrets != 'true' }}
