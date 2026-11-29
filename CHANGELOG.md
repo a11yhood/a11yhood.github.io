@@ -9,6 +9,10 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Changed
+
+- The old `a11yhood.github.io` address redirects to `a11yhood.org` once the **Publish GitHub Pages redirect** workflow has run.
+
 ## [0.6.2] - 2026-11-28
 
 ### Added
