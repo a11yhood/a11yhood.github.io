@@ -9,6 +9,22 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-11-28
+
+### Added
+
+- Signed-out visitors now see account-only actions (Submit Product, add to collection, join a discussion, create a collection). Choosing one starts sign-in and returns to the same page. See a11yhood/a11yhood.github.io#104.
+- Accessibility statement (`ACCESSIBILITY.md`) and an accessibility report form for GitHub issues. See a11yhood/a11yhood.github.io#582 and a11yhood/a11yhood.github.io#583.
+- Vercel Speed Insights, to measure page performance.
+
+### Fixed
+
+- Blog summaries on the home page and blog list show readable text instead of raw Markdown, and no longer end partway through ordinary words. See a11yhood/a11yhood.github.io#589.
+
+### Removed
+
+- The unused featured blog carousel component.
+
 ## [0.6.1] - 2026-11-01
 
 ### Changed
