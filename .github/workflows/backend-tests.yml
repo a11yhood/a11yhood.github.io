@@ -53,7 +53,7 @@ jobs:
   test-with-backend:
     needs: changes
     # Runs even if the file check fails; the suite is then treated as needed.
-    if: ${{ !cancelled() }}
+    if: ${{ always() && !cancelled() }}
     # Adding an unrelated label must not report a new "test-with-backend" result,
     # which would replace an earlier failure, so that event runs under another name.
     name: ${{ github.event.action == 'labeled' && github.event.label.name != 'run-full-backend' && 'ignored label event' || 'test-with-backend' }}
