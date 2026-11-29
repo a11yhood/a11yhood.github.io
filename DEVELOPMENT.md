@@ -23,7 +23,9 @@ Backend and frontend should stay in sync on the collection schema. The current f
 
 ## Quick Start
 
-This project uses [pixi](https://pixi.prefix.dev) as its toolchain. It provides the pinned Node version and the project tasks (see `pixi.toml`), so you don't need a system Node install. Run everything through pixi:
+This project uses [pixi](https://pixi.prefix.dev) as its toolchain. It provides Node.js and the project tasks (see `pixi.toml`), so you don't need a system Node install. Run everything through pixi:
+
+The project uses Node.js 24. To change versions, update `pixi.toml`, `engines` in `package.json` and the workflows in `.github/workflows` together.
 
 ```bash
 pixi task list        # see all tasks

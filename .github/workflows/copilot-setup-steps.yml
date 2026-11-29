@@ -10,7 +10,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Install markdown accessibility tooling
         run: npm install -g markdownlint-cli2@0.14.0
