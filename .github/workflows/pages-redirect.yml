@@ -1,0 +1,35 @@
+name: Publish GitHub Pages redirect
+
+# GitHub doesn't allow a <name>.github.io site to be removed, so this publishes
+# a redirect to a11yhood.org in its place. Run manually after changing pages-redirect/.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # GitHub Pages serves 404.html for every path that has no file.
+      - name: Use the redirect page for all paths
+        run: cp pages-redirect/index.html pages-redirect/404.html
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages-redirect
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

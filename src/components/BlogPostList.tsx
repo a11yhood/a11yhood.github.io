@@ -2,6 +2,7 @@ import { BlogPost } from '@/lib/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Star, ArrowRight } from '@phosphor-icons/react'
+import { createPlainTextSummary } from '@/lib/plainTextSummary'
 
 type BlogPostListProps = {
   posts: BlogPost[]
@@ -122,6 +123,11 @@ function BlogPostCard({
       ? `${authors[0]} and ${authors[1]}`
       : `${authors.slice(0, -1).join(', ')}, and ${authors[authors.length - 1]}`
 
+  const excerptSummary = post.excerpt?.trim()
+    ? createPlainTextSummary(post.excerpt, Number.POSITIVE_INFINITY)
+    : ''
+  const summary = excerptSummary || createPlainTextSummary(post.content, 300)
+
   return (
     <Card
       className={`overflow-hidden transition-all hover:shadow-lg cursor-pointer w-full ${
@@ -157,21 +163,22 @@ function BlogPostCard({
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {post.excerpt ? (
-          <p className="text-sm text-foreground">{post.excerpt}</p>
+        {summary && (excerptSummary ? (
+          <p className="text-sm text-foreground">{summary}</p>
         ) : (
-          <div className="text-sm text-muted-foreground prose prose-sm dark:prose-invert max-w-none line-clamp-3">
-            <div className="whitespace-pre-wrap">{post.content.substring(0, 300)}</div>
-          </div>
-        )}
+          <p className="text-sm text-muted-foreground line-clamp-3">
+            {summary}
+          </p>
+        ))}
 
         {post.tags && post.tags.length > 0 && (
           <ul className="flex gap-2 flex-wrap">
             {post.tags.map((tag) => (
-	    <li>
-              <Badge key={tag} variant="secondary" className="text-xs">
-                {tag}
-              </Badge></li>
+              <li key={tag}>
+                <Badge variant="secondary" className="text-xs">
+                  {tag}
+                </Badge>
+              </li>
             ))}
           </ul>
         )}

@@ -9,6 +9,36 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Changed
+
+- Local development, CI and Vercel use Node.js 24. Node.js 20 reached end of life in April 2026. See a11yhood/a11yhood.github.io#599.
+- CI: documentation-only PRs no longer need the full backend suite, and adding an unrelated label no longer reports a passing `test-with-backend` check.
+- The old `a11yhood.github.io` address redirects to `a11yhood.org` once the **Publish GitHub Pages redirect** workflow has run.
+
+### Fixed
+
+- CI: the `run-full-backend` label is now cleared on new commits. The workflow lacked permission to remove it.
+
+### Removed
+
+- Unused Jekyll tasks and files, and the `install-node` pixi task and extra Linux package installs in CI (`npm ci` installs those packages from the lockfile).
+
+## [0.6.2] - 2026-11-28
+
+### Added
+
+- Signed-out visitors now see account-only actions (Submit Product, add to collection, join a discussion, create a collection). Choosing one starts sign-in and returns to the same page. See a11yhood/a11yhood.github.io#104.
+- Accessibility statement (`ACCESSIBILITY.md`) and an accessibility report form for GitHub issues. See a11yhood/a11yhood.github.io#582 and a11yhood/a11yhood.github.io#583.
+- Vercel Speed Insights, to measure page performance.
+
+### Fixed
+
+- Blog summaries on the home page and blog list show readable text instead of raw Markdown, and no longer end partway through ordinary words. See a11yhood/a11yhood.github.io#589.
+
+### Removed
+
+- The unused featured blog carousel component.
+
 ## [0.6.1] - 2026-11-01
 
 ### Changed
