@@ -114,5 +114,6 @@ export function injectMeta(html: string, meta: SocialMeta): string {
   let out = html
   for (const pattern of REPLACEABLE_TAGS) out = out.replace(pattern, '')
   const block = `    ${renderMetaTags(meta)}\n`
-  return out.includes('</head>') ? out.replace('</head>', `${block}  </head>`) : block + out
+  // A replacer function inserts `block` literally; a replacement string would expand `$` sequences.
+  return out.includes('</head>') ? out.replace('</head>', () => `${block}  </head>`) : block + out
 }
