@@ -53,6 +53,16 @@ describe('ProductEditors ownership requests', () => {
     expect(screen.queryByText(/editor request pending/i)).toBeNull()
   })
 
+  it('refreshes the product without waiting for the editor list', async () => {
+    vi.mocked(APIService.getProductOwners)
+      .mockResolvedValueOnce([])
+      .mockReturnValue(new Promise(() => {}))
+
+    const onEditorsChange = await submitRequest('approved')
+
+    expect(onEditorsChange).toHaveBeenCalled()
+  })
+
   it('shows a pending request otherwise', async () => {
     const onEditorsChange = await submitRequest('pending')
 

@@ -153,7 +153,8 @@ export function ProductEditors({
       // The backend approves the request at once when nobody owns the product.
       if (created.status === 'approved') {
         notify.success('You are now an editor of this product')
-        await loadEditors()
+        // Neither refresh waits for the other, so editing controls appear sooner.
+        void loadEditors()
         onEditorsChange?.()
         return
       }
