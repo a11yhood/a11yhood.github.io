@@ -34,7 +34,7 @@ export function ThingiverseSettings({ onAuthComplete, products: _products = [], 
       try {
         const config = await ThingiverseOAuthManager.getConfig()
         console.log('[ThingiverseSettings] Auth check - config exists:', !!config)
-        console.log('[ThingiverseSettings] Auth check - has accessToken:', !!config?.accessToken)
+        console.log('[ThingiverseSettings] Auth check - has accessToken:', !!config?.hasAccessToken)
         
         const authorized = await ThingiverseOAuthManager.isAuthorized()
         setIsAuthorized(authorized)
@@ -121,11 +121,10 @@ export function ThingiverseSettings({ onAuthComplete, products: _products = [], 
       console.log('[Thingiverse] → Retrieved config exists:', !!savedConfig)
       
       if (savedConfig) {
-        console.log('[Thingiverse] → Has accessToken:', !!savedConfig.accessToken)
-        console.log('[Thingiverse] → Token match:', savedConfig.accessToken === accessToken.trim())
+        console.log('[Thingiverse] → Has accessToken:', !!savedConfig.hasAccessToken)
       }
       
-      if (!savedConfig?.accessToken) {
+      if (!savedConfig?.hasAccessToken) {
         console.error('[Thingiverse] ✗ Verification failed - no accessToken in retrieved config!')
         throw new Error('Failed to verify saved credentials')
       }

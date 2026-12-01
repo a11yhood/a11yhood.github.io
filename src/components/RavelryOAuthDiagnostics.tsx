@@ -5,7 +5,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { CheckCircle, XCircle, Warning, Info, ArrowRight, Copy } from '@phosphor-icons/react'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { RavelryOAuthManager } from '@/lib/scrapers/ravelry-oauth'
-import type { OAuth2Config } from '@/lib/scrapers/ravelry-oauth'
+import type { OAuthConnectionStatus } from '@/lib/api'
+import { redactOAuthData } from '@/lib/scrapers/oauth-storage'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -94,17 +95,16 @@ function parseFlowLog(raw: string | null): RavelryFlowLog | null {
 export function RavelryOAuthDiagnostics() {
   const { notify } = useNotifications()
   const [flowLog, setFlowLog] = useState<RavelryFlowLog | null>(null)
-  const [config, setConfig] = useState<OAuth2Config | null>(null)
+  const [config, setConfig] = useState<OAuthConnectionStatus | null>(null)
   const [allLogs, setAllLogs] = useState<StoredLogEntry[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [isRetrying, setIsRetrying] = useState(false)
   const [resetOAuthDialogOpen, setResetOAuthDialogOpen] = useState(false)
 
   const loadDiagnostics = useCallback(async () => {
     setIsLoading(true)
     try {
       const logStr = localStorage.getItem('ravelry-oauth-flow-log')
-      const log = parseFlowLog(logStr)
+      const log = redactOAuthData(parseFlowLog(logStr))
       const cfg = await RavelryOAuthManager.getConfig()
       
       setFlowLog(log)
@@ -116,7 +116,8 @@ export function RavelryOAuthDiagnostics() {
         const key = localStorage.key(i)
         if (key && key.includes('ravelry')) {
           const value = localStorage.getItem(key)
-          logs.push({ key, value: parseJsonValue(value) })
+          // A stored value can be a bare secret, so redact by key name as well.
+          logs.push({ key, value: redactOAuthData({ [key]: parseJsonValue(value) })[key] })
         }
       }
       setAllLogs(logs)
@@ -180,64 +181,12 @@ export function RavelryOAuthDiagnostics() {
       localStorage.setItem('ravelry-oauth-flow-log', JSON.stringify({
         step: 'test-callback-initiated',
         timestamp: Date.now(),
-        testCode,
-        testUrl,
       }))
       
       window.location.href = testUrl
     } catch (error) {
       console.error('Test callback failed:', error)
       notify.error('Failed to initiate test callback')
-    }
-  }
-
-  const handleRetryTokenExchange = async () => {
-    if (!flowLog?.requestDetails) {
-      notify.error('No request details available to retry')
-      return
-    }
-
-    const retryRedirectUri = flowLog.requestDetails.redirectUri
-    if (!retryRedirectUri) {
-      notify.error('Redirect URI not found in request details. Please restart the OAuth flow.')
-      return
-    }
-
-    if (!config?.clientId || !config?.clientSecret) {
-      notify.error('Client credentials not found')
-      return
-    }
-
-    const lastCode = localStorage.getItem('ravelry-last-auth-code')
-    if (!lastCode) {
-      notify.error('No authorization code found. Please restart the OAuth flow.')
-      return
-    }
-
-    setIsRetrying(true)
-    try {
-      notify.info('Retrying token exchange...')
-      
-      const success = await RavelryOAuthManager.exchangeCodeForToken(
-        lastCode,
-        config.clientId,
-        config.clientSecret,
-        retryRedirectUri
-      )
-
-      if (success) {
-        notify.success('Token exchange successful!')
-        loadDiagnostics()
-      } else {
-        notify.error('Token exchange failed. Check the error details below.')
-        loadDiagnostics()
-      }
-    } catch (error) {
-      console.error('Retry failed:', error)
-      notify.error('Retry failed with an exception')
-      loadDiagnostics()
-    } finally {
-      setIsRetrying(false)
     }
   }
 
@@ -265,11 +214,11 @@ export function RavelryOAuthDiagnostics() {
   }
 
   const flowSteps = [
-    { name: 'Credentials Saved', key: 'credentials-saved', check: () => !!(config?.clientId && config?.clientSecret) },
+    { name: 'Credentials Saved', key: 'credentials-saved', check: () => !!(config?.clientId && config?.hasClientSecret) },
     { name: 'Redirect Initiated', key: 'redirect-initiated', check: () => flowLog?.step === 'redirect-initiated' || (flowLog?.step && flowLog.step !== 'credentials-saved') },
     { name: 'Callback Received', key: 'callback-received', check: () => flowLog?.step === 'callback-received' || (flowLog?.step && ['exchanging-token', 'token-exchange-start', 'token-saved', 'success'].includes(flowLog.step)) },
     { name: 'Token Exchange', key: 'token-exchange', check: () => flowLog?.step === 'exchanging-token' || flowLog?.step === 'token-exchange-start' || (flowLog?.step && ['token-saved', 'success'].includes(flowLog.step)) },
-    { name: 'Token Saved', key: 'token-saved', check: () => flowLog?.step === 'token-saved' || flowLog?.step === 'success' || !!(config?.accessToken) },
+    { name: 'Token Saved', key: 'token-saved', check: () => flowLog?.step === 'token-saved' || flowLog?.step === 'success' || !!config?.hasAccessToken },
   ]
 
   return (
@@ -357,20 +306,20 @@ export function RavelryOAuthDiagnostics() {
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Client Secret</span>
                   <span className="text-sm font-mono">
-                    {config.clientSecret ? '••••••••••' : 'Not set'}
+                    {config.hasClientSecret ? 'Stored' : 'Not set'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Access Token</span>
                   <span className="text-sm font-mono">
-                    {config.accessToken ? `${config.accessToken.substring(0, 10)}...` : 'Not set'}
+                    {config.hasAccessToken ? 'Stored' : 'Not set'}
                   </span>
                 </div>
-                {config.expiresAt && (
+                {config.tokenExpiresAt && (
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Token Expires</span>
                     <span className="text-sm">
-                      {new Date(config.expiresAt).toLocaleString()}
+                      {new Date(config.tokenExpiresAt).toLocaleString()}
                     </span>
                   </div>
                 )}
@@ -611,28 +560,12 @@ export function RavelryOAuthDiagnostics() {
                     <li>Click "Reset OAuth" above to start fresh</li>
                     <li>Try the authorization flow again</li>
                   </ol>
-                  {flowLog?.step === 'token-exchange-failed' && flowLog?.requestDetails && (
-                    <div className="mt-3 pt-3 border-t border-red-300">
-                      <p className="font-medium mb-2">Quick Retry Option:</p>
-                      <p className="mb-2">If this was a transient network error, you can try the token exchange again:</p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleRetryTokenExchange}
-                        disabled={isRetrying}
-                        className="bg-(--color-bg) hover:bg-accent/10 border-red-300"
-                      >
-                        {isRetrying ? 'Retrying...' : 'Retry Token Exchange'}
-                      </Button>
-                      <p className="text-xs mt-2 text-red-700">Note: This only works if the authorization code hasn't expired (usually valid for 10 minutes)</p>
-                    </div>
-                  )}
                 </div>
               </AlertDescription>
             </Alert>
           )}
 
-          {config?.accessToken && !flowLog?.step?.includes('error') && (
+          {config?.hasAccessToken && !flowLog?.step?.includes('error') && (
             <Alert className="border-green-200 bg-green-50">
               <CheckCircle size={16} className="mt-0.5 text-green-600" />
               <AlertDescription>
@@ -644,7 +577,7 @@ export function RavelryOAuthDiagnostics() {
             </Alert>
           )}
 
-          {!config?.accessToken && flowLog?.step === 'redirect-initiated' && (
+          {!config?.hasAccessToken && flowLog?.step === 'redirect-initiated' && (
             <Alert className="border-yellow-200 bg-yellow-50">
               <Warning size={16} className="mt-0.5 text-yellow-600" />
               <AlertDescription>

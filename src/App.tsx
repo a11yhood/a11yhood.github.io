@@ -994,9 +994,6 @@ function App() {
   useEffect(() => {
     const handleRavelryOAuth = async () => {
       console.log('[App OAuth] ========== OAUTH HANDLER CHECK ==========')
-      console.log('[App OAuth] → Current URL:', window.location.href)
-      console.log('[App OAuth] → Pathname:', window.location.pathname)
-      console.log('[App OAuth] → Search params:', window.location.search)
 
       // Check for OAuth callback params first
       const urlParams = new URLSearchParams(window.location.search)
@@ -1005,7 +1002,6 @@ function App() {
       const errorParam = urlParams.get('error')
       const isCallback = (code || errorParam) && window.location.pathname === '/admin'
 
-      console.log('[App OAuth] → Code in URL:', code ? `YES (${code.substring(0, 10)}...)` : 'NO')
       console.log('[App OAuth] → Is OAuth callback:', isCallback)
       console.log('[App OAuth] → oauthProcessed flag:', oauthProcessedRef.current)
       console.log('[App OAuth] → authUser:', authUser ? `${authUser.id}` : 'null')
@@ -1042,7 +1038,6 @@ function App() {
         return
       }
 
-      console.log('[App OAuth] → State in URL:', state ? `YES (${state.substring(0, 16)}...)` : 'NO')
       console.log('[App OAuth] → Error in URL:', errorParam || 'NO')
       console.log('[App OAuth] → Path is /admin:', window.location.pathname === '/admin')
 
@@ -1061,17 +1056,12 @@ function App() {
         oauthProcessedRef.current = true
 
         console.log('[App OAuth] ========== OAUTH CALLBACK DETECTED ==========')
-        console.log('[App OAuth] → Authorization code received:', code.substring(0, 10) + '...')
-        console.log('[App OAuth] → State received:', state ? state.substring(0, 16) + '...' : 'MISSING')
-        console.log('[App OAuth] → Current URL:', window.location.href)
 
-        localStorage.setItem('ravelry-last-auth-code', code)
         localStorage.setItem('ravelry-oauth-flow-log', JSON.stringify({
           step: 'callback-received',
           timestamp: Date.now(),
           codeLength: code.length,
           hasState: !!state,
-          url: window.location.href,
         }))
 
         window.history.replaceState({}, document.title, '/admin')
@@ -1079,12 +1069,9 @@ function App() {
 
         try {
           const savedState = localStorage.getItem('ravelry-oauth-config-state')
-          console.log('[App OAuth] → Saved state:', savedState ? savedState.substring(0, 16) + '...' : 'MISSING')
 
           if (!state || !savedState || state !== savedState) {
             console.error('[App OAuth] ✗ State validation failed!')
-            console.error('[App OAuth]   - Received state:', state || 'MISSING')
-            console.error('[App OAuth]   - Expected state:', savedState || 'MISSING')
             
             showPageError('OAuth state validation failed. Please try again.')
             localStorage.removeItem('ravelry-oauth-config-state')
@@ -1096,13 +1083,13 @@ function App() {
 
           const config = await RavelryOAuthManager.getConfig()
 
-          if (!config?.clientId || !config?.clientSecret) {
+          if (!config?.clientId || !config?.hasClientSecret) {
             console.error('[App OAuth] ✗ No OAuth credentials found in config')
             localStorage.setItem('ravelry-oauth-flow-log', JSON.stringify({
               step: 'missing-credentials-before-exchange',
               timestamp: Date.now(),
               hasClientId: !!config?.clientId,
-              hasClientSecret: !!config?.clientSecret,
+              hasClientSecret: !!config?.hasClientSecret,
             }))
             showPageError('OAuth credentials not configured. Please set up your Client ID and Secret first.')
             return
@@ -1112,12 +1099,7 @@ function App() {
           console.log('[App OAuth] → Exchanging code for access token...')
 
           const redirectUri = `${window.location.origin}/admin`
-          const success = await RavelryOAuthManager.exchangeCodeForToken(
-            code,
-            config.clientId,
-            config.clientSecret,
-            redirectUri
-          )
+          const success = await RavelryOAuthManager.exchangeCodeForToken(code, redirectUri)
 
           console.log('[App OAuth] ← Exchange result:', success)
 

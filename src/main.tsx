@@ -20,9 +20,12 @@ import { ErrorFallback } from './ErrorFallback.tsx'
 import { AuthProvider } from './contexts/AuthContext.tsx'
 import { NotificationProvider } from './contexts/NotificationContext.tsx'
 
+import { purgeStoredOAuthSecrets } from './lib/scrapers/oauth-storage'
+
 import "./styles/main.css"
 
 console.debug('🚀 [main.tsx] Starting application...')
+purgeStoredOAuthSecrets()
 const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
 console.debug(`✓ [main.tsx] Auth mode: ${isDevMode ? 'DEV (SQLite)' : 'PRODUCTION (Supabase)'}`)
 const apiUrl = import.meta.env.VITE_API_URL || '(relative — using Vite proxy)'

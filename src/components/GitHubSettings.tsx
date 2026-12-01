@@ -34,7 +34,7 @@ export function GitHubSettings({ onAuthComplete, products: _products = [], onPro
       try {
         const config = await GitHubOAuthManager.getConfig()
         console.log('[GitHubSettings] Auth check - config exists:', !!config)
-        console.log('[GitHubSettings] Auth check - has accessToken:', !!config?.accessToken)
+        console.log('[GitHubSettings] Auth check - has accessToken:', !!config?.hasAccessToken)
         
         const authorized = await GitHubOAuthManager.isAuthorized()
         setIsAuthorized(authorized)
@@ -121,11 +121,10 @@ export function GitHubSettings({ onAuthComplete, products: _products = [], onPro
       console.log('[GitHub] → Retrieved config exists:', !!savedConfig)
       
       if (savedConfig) {
-        console.log('[GitHub] → Has accessToken:', !!savedConfig.accessToken)
-        console.log('[GitHub] → Token match:', savedConfig.accessToken === accessToken.trim())
+        console.log('[GitHub] → Has accessToken:', !!savedConfig.hasAccessToken)
       }
       
-      if (!savedConfig?.accessToken) {
+      if (!savedConfig?.hasAccessToken) {
         console.error('[GitHub] ✗ Verification failed - no accessToken in retrieved config!')
         throw new Error('Failed to verify saved credentials')
       }
