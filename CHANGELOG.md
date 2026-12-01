@@ -9,11 +9,13 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
-## [0.6.3] - 2026-11-30
-
 ### Changed
 
 - Asking to edit a product that nobody owns now makes you its editor right away.
+
+## [0.6.3] - 2026-11-30
+
+### Changed
 
 - Local development, CI and Vercel use Node.js 24. Node.js 20 reached end of life in April 2026. See a11yhood/a11yhood.github.io#599.
 - CI: documentation-only PRs no longer need the full backend suite, and adding an unrelated label no longer reports a passing `test-with-backend` check.
