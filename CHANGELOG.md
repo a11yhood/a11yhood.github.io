@@ -9,6 +9,8 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-11-30
+
 ### Changed
 
 - Asking to edit a product that nobody owns now makes you its editor right away.
