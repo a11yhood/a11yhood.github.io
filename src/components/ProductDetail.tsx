@@ -39,6 +39,7 @@ type ProductDetailProps = {
   onCreateCollection?: (collection: CollectionCreateInput) => void
   allTags: string[]
   onDelete?: (productId: string) => void
+  onEditorsChange?: () => void
   onEdit?: (updatedProduct: ProductUpdate) => void
   onToggleBan?: (product: Product, reason?: string) => void
   onEditDiscussion?: (id: string, content: string) => void
@@ -65,6 +66,7 @@ export function ProductDetail({
   onCreateCollection,
   allTags,
   onDelete,
+  onEditorsChange,
   onEdit,
   onToggleBan,
   onEditDiscussion,
@@ -546,7 +548,7 @@ export function ProductDetail({
               username={user?.username || null}
               isEditor={isEditorForEditorsCard}
               userAccount={userAccount}
-              onEditorsChange={() => { }}
+              onEditorsChange={onEditorsChange}
               autoOpenRequestForm={autoOpenOwnershipRequest}
             />
           </CollapsibleCard>

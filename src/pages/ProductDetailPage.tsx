@@ -120,6 +120,20 @@ export function ProductDetailPage({
         }
     }, [productKey, products])
 
+    // Editing controls depend on product.editorIds, so reload after editors change.
+    const refreshProduct = async () => {
+        if (!productKey) return
+        try {
+            const fresh = await APIService.getProduct(productKey)
+            // Ignore the result if the user has moved to another product.
+            if (fresh && previousProductKeyRef.current === productKey) {
+                setProduct({ ...fresh, slug: fresh.slug ?? productKey })
+            }
+        } catch (error) {
+            console.warn('[ProductDetailPage] Failed to refresh product:', error)
+        }
+    }
+
     if (loading) {
         return (
             <div className="text-center py-12">
@@ -156,6 +170,7 @@ export function ProductDetailPage({
             onCreateCollection={onCreateCollection}
             allTags={allTags}
             onDelete={onDelete}
+            onEditorsChange={() => void refreshProduct()}
             onEdit={onEdit}
             onToggleBan={onToggleBan}
             onEditDiscussion={onEditDiscussion}
