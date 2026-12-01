@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { injectMeta, safeDecode, stripMarkdown } from '@/lib/socialMetaCore'
+import { injectMeta, renderMetaTags, safeDecode, stripMarkdown } from '@/lib/socialMetaCore'
 import { resolveSocialMeta, FetchJson } from '@/lib/socialMetaRoutes'
 
 const API = 'https://api.example.com'
@@ -46,6 +46,22 @@ describe('injectMeta', () => {
     expect(out).toContain('content="desc &amp; more"')
     expect(out).toContain('name="twitter:card" content="summary_large_image"')
     expect(out).not.toContain('content="old"')
+  })
+
+  it.each(['$&', '$`', "$'", '$$', '$1'])('inserts %s literally', (sequence) => {
+    const value = `before ${sequence} after`
+    const meta = {
+      title: value,
+      description: value,
+      image: 'https://a11yhood.example/img.png',
+      url: 'https://a11yhood.example/products',
+      type: 'website' as const,
+    }
+    const out = injectMeta(html, meta)
+
+    expect(out).toContain(renderMetaTags(meta))
+    expect(out.match(/<\/head>/g)).toHaveLength(1)
+    expect(out.match(/<body>/g)).toHaveLength(1)
   })
 })
 

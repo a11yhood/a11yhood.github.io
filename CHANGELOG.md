@@ -15,6 +15,10 @@ This file starts from the change below; prior history is not backfilled.
 - CI: documentation-only PRs no longer need the full backend suite, and adding an unrelated label no longer reports a passing `test-with-backend` check.
 - The old `a11yhood.github.io` address redirects to `a11yhood.org` once the **Publish GitHub Pages redirect** workflow has run.
 
+### Security
+
+- Hardened how page metadata is inserted for link previews.
+
 ### Fixed
 
 - CI: the `run-full-backend` label is now cleared on new commits. The workflow lacked permission to remove it.
