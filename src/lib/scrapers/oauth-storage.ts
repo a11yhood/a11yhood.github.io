@@ -7,7 +7,7 @@ const SECRET_KEYS = ['ravelry-oauth-config', 'ravelry-last-auth-code', 'ravelry-
 const FLOW_LOG_KEY = 'ravelry-oauth-flow-log'
 
 const REDACTED = '[REDACTED]'
-const SENSITIVE_KEY = /(secret|token|^code$|testcode|authorization)/i
+const SENSITIVE_KEY = /(secret|token|testcode|authorization|(?:^|[-_])code(?:$|[-_]))/i
 const SENSITIVE_PARAM = /\b((?:code|testCode|access_token|refresh_token|client_secret)=)[^&#\s"']+/gi
 
 /** Return a copy of `value` that is safe to show on screen or copy. */
