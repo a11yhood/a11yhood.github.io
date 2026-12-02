@@ -9,6 +9,8 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-12-02
+
 ### Security
 
 - OAuth credentials for scraper sources are kept by the backend only. Values saved in the browser by earlier versions are deleted when the app loads, and diagnostics no longer show secrets. Release together with the matching backend.
