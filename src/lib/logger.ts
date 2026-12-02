@@ -11,12 +11,12 @@ type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'silent'
 const REDACTED = '[REDACTED]'
 
 const SENSITIVE_KEY_PATTERN =
-  /^(?:token|secret|apikey|api[_-]?key|x-api-key|authorization|access[_-]?token|refresh[_-]?token|provider[_-]?token|password|jwt|service[_-]?role)$/i
+  /^(?:token|secret|apikey|api[_-]?key|x-api-key|authorization|access[_-]?token|refresh[_-]?token|provider[_-]?token|client[_-]?secret|password|jwt|service[_-]?role)$/i
 
 const SENSITIVE_VALUE_PATTERNS: RegExp[] = [
   /sb_(?:publishable|secret|service_role)_[A-Za-z0-9._-]+/gi,
   /\bBearer\s+[A-Za-z0-9._~+\-/]+=*\b/gi,
-  /([?&#](?:access_token|refresh_token|provider_token|token|apikey|api_key|key|secret|authorization)=)([^&#\s]+)/gi,
+  /([?&#](?:access_token|refresh_token|provider_token|token|apikey|api_key|key|secret|client_secret|code|authorization)=)([^&#\s]+)/gi,
   /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
 ]
 

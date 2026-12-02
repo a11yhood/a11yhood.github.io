@@ -197,30 +197,12 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
           ))
           
           try {
-            // If running Ravelry, ensure token/config is present and re-saved to backend
-            if (source === 'ravelry') {
-              console.log('[ScraperManager] Ravelry scraper: ensuring token is saved to backend...')
-              const tokenSaved = await RavelryOAuthManager.ensureTokenSaved()
-              if (!tokenSaved) {
-                throw new Error('Ravelry token not found. Please authorize in admin settings.')
-              }
-              console.log('[ScraperManager] Ravelry token confirmed and re-synced with backend')
+            // The backend holds the tokens; check it has one before starting a run
+            if (source === 'ravelry' && !(await RavelryOAuthManager.isAuthorized())) {
+              throw new Error('Ravelry token not found. Please authorize in admin settings.')
             }
-
-            // If running Thingiverse, ensure token/config exists and heal backend
-            if (source === 'thingiverse') {
-              console.log('[ScraperManager] Thingiverse scraper: checking token/config...')
-              const config = await ThingiverseOAuthManager.getConfig()
-              if (!config?.accessToken) {
-                throw new Error('Thingiverse token not found. Please authorize in admin settings.')
-              }
-              try {
-                await ThingiverseOAuthManager.saveConfig(config)
-                console.log('[ScraperManager] Thingiverse token confirmed and re-synced with backend')
-              } catch (err) {
-                console.error('[ScraperManager] Thingiverse token re-save failed:', err)
-                throw new Error('Thingiverse token could not be saved. Please re-authorize in admin settings.')
-              }
+            if (source === 'thingiverse' && !(await ThingiverseOAuthManager.isAuthorized())) {
+              throw new Error('Thingiverse token not found. Please authorize in admin settings.')
             }
 
             // Call backend API to trigger scraper (backend will get tokens from database)

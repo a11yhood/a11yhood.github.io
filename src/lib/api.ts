@@ -665,6 +665,19 @@ function buildProductImagePayload(input: {
   return buildImagePayloadFromUrl(imageUrl, imageAlt)
 }
 
+/** Connection status of a scraper platform. The backend never returns secrets or tokens. */
+export type OAuthConnectionStatus = {
+  platform?: string
+  clientId?: string
+  redirectUri?: string
+  tokenExpiresAt?: string | null
+  hasClientSecret?: boolean
+  hasAccessToken?: boolean
+  hasRefreshToken?: boolean
+  isAuthorized?: boolean
+  appName?: string
+}
+
 export class APIService {
   private static normalizeCollection(collection: Collection): Collection {
     const raw = collection as Collection & {
@@ -1799,10 +1812,9 @@ export class APIService {
     })
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static async getOAuthConfig(platform: string): Promise<any | null> {
+  static async getOAuthConfig(platform: string): Promise<OAuthConnectionStatus | null> {
     try {
-      return await request(`/scrapers/oauth/${platform}/config`)
+      return await request<OAuthConnectionStatus>(`/scrapers/oauth/${platform}/config`)
     } catch (error) {
       // Missing config is an expected state before credentials are saved.
       if (error instanceof APIError && error.status === 404) {
