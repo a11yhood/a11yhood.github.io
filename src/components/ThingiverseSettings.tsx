@@ -125,7 +125,7 @@ export function ThingiverseSettings({ onAuthComplete, products: _products = [], 
       }
       
       if (!savedConfig?.hasAccessToken) {
-        console.error('[Thingiverse] ✗ Verification failed - no accessToken in retrieved config!')
+        console.error('[Thingiverse] ✗ Verification failed - backend did not report an access token as stored!')
         throw new Error('Failed to verify saved credentials')
       }
       
