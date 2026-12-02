@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { ShareButton } from '@/components/ShareButton'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link as LinkIcon, Trash, Prohibit, CheckCircle, Star } from '@phosphor-icons/react'
@@ -107,7 +108,7 @@ export function ProductDetail({
   const productAddDefaults = buildAddToCollectionDefaultsForProducts([product], localCollections)
 
   useEffect(() => {
-    if (import.meta.env.VITE_DEV_MODE !== 'true') return
+    if (!isDevModeEnabled()) return
 
     console.log('[ProductDetail][editor-debug] membership snapshot', {
       productId: product.id,

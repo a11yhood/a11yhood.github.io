@@ -99,6 +99,15 @@ function withApiProxy(target: string) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, projectRoot, '')
 
+  // Never ship the dev sign-in (default admin user) to the live site. Vercel sets
+  // VERCEL_ENV=production for production deployments only.
+  if (
+    process.env.VERCEL_ENV === 'production' &&
+    (process.env.VITE_DEV_MODE === 'true' || env.VITE_DEV_MODE === 'true')
+  ) {
+    throw new Error('VITE_DEV_MODE must not be enabled for a production build')
+  }
+
   // Prefer GitHub tag version in CI builds so the footer tracks releases
   // even when package.json version is omitted.
   const githubRef = process.env.GITHUB_REF || ''
