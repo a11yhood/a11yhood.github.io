@@ -9,6 +9,8 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-02
+
 ### Fixed
 
 - The footer shows the release version instead of "Version unknown" on the live site. The build reads it from this changelog when no tag is available.
