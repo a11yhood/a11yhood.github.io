@@ -125,7 +125,7 @@ export function GitHubSettings({ onAuthComplete, products: _products = [], onPro
       }
       
       if (!savedConfig?.hasAccessToken) {
-        console.error('[GitHub] ✗ Verification failed - no accessToken in retrieved config!')
+        console.error('[GitHub] ✗ Verification failed - backend did not report an access token as stored!')
         throw new Error('Failed to verify saved credentials')
       }
       
