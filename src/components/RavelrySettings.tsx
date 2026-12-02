@@ -163,7 +163,7 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
       }
       
       if (!savedConfig?.clientId || !savedConfig.hasClientSecret) {
-        console.error('[Ravelry] ✗ Verification failed - no clientId in retrieved config!')
+        console.error('[Ravelry] ✗ Verification failed - missing clientId or client secret after saving!')
         throw new Error('Failed to verify saved credentials')
       }
       
