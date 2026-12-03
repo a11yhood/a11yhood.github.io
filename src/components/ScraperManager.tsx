@@ -109,7 +109,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
 
   // Only these sources have a scraper; other approved websites just hold products.
   const scrapableSources = useMemo(
-    () => knownSources.filter(s => SCRAPABLE_SOURCES.includes(s.toLowerCase())),
+    () => knownSources.map(s => s.toLowerCase()).filter(s => SCRAPABLE_SOURCES.includes(s)),
     [knownSources],
   )
 
@@ -605,7 +605,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
                 {scrapableSources
                   .map(source => {
                     const sourceLower = source.toLowerCase()
-                    const hasSearchTerms = ['github', 'thingiverse', 'ravelry'].includes(sourceLower)
+                    const hasSearchTerms = SCRAPABLE_SOURCES.includes(sourceLower)
                     
                     return (
                       <div key={source} className="flex gap-1">

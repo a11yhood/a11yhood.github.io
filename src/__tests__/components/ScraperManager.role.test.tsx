@@ -115,11 +115,30 @@ describe('ScraperManager individual scraper buttons', () => {
     )
 
     const runButtons = await waitFor(() => {
-      const found = screen.getAllByTitle('Test with 5 products')
+      const found = screen.getAllByRole('button', { name: 'Test' })
       expect(found.length).toBe(2)
       return found
     })
     expect(runButtons).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /GitHub/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /AbleData/ })).toBeNull()
+  })
+
+  it('"Run All" sends lowercase scraper names even when the source list is capitalized', async () => {
+    vi.spyOn(APIService, 'getProductSources').mockResolvedValue([
+      { name: 'GitHub', count: 3 },
+      { name: 'AbleData', count: 32 },
+    ])
+    vi.spyOn(APIService, 'getProductCountBySource').mockResolvedValue(0)
+    vi.spyOn(APIService, 'getAllProducts').mockResolvedValue([] as Product[])
+    const trigger = vi.spyOn(APIService, 'triggerScraper').mockResolvedValue(undefined as never)
+
+    render(<ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />)
+
+    await screen.findByRole('button', { name: /^GitHub$/ })
+    fireEvent.click(screen.getByRole('button', { name: /Run All Scrapers/ }))
+
+    await waitFor(() => expect(trigger).toHaveBeenCalledTimes(1))
+    expect(trigger).toHaveBeenCalledWith('github', false, undefined)
   })
 })
