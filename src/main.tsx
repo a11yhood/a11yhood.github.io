@@ -5,6 +5,7 @@
  * Console logs help trace initialization sequence and detect loading issues.
  * Dev mode detection logs auth strategy (SQLite test mode vs Supabase production).
  */
+import { isDevModeEnabled } from '@/lib/devMode'
 import './lib/logger'
 
 import { createRoot } from 'react-dom/client'
@@ -26,7 +27,7 @@ import "./styles/main.css"
 
 console.debug('🚀 [main.tsx] Starting application...')
 purgeStoredOAuthSecrets()
-const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+const isDevMode = isDevModeEnabled()
 console.debug(`✓ [main.tsx] Auth mode: ${isDevMode ? 'DEV (SQLite)' : 'PRODUCTION (Supabase)'}`)
 const apiUrl = import.meta.env.VITE_API_URL || '(relative — using Vite proxy)'
 console.debug(`🔌 [main.tsx] Backend: ${apiUrl}`)

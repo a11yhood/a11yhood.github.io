@@ -9,6 +9,11 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Security
+
+- The Ravelry and Thingiverse sign-in code is sent to the backend in a request body instead of the address, so it stays out of access logs. Needs backend 0.6.10 or later.
+- The local dev sign-in cannot be switched on for the live site: the release workflow sets it off, a Vercel production build fails if it is on, and it is ignored on a11yhood.org.
+
 ### Fixed
 
 - The footer shows the release version instead of "Version unknown" on the live site. The build reads it from this changelog when no tag is available.

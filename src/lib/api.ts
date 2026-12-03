@@ -1843,8 +1843,10 @@ export class APIService {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   static async completeOAuthCallback(platform: string, code: string): Promise<any> {
-    return request(`/scrapers/oauth/${platform}/callback?code=${encodeURIComponent(code)}`, {
+    // The code goes in the body, not the URL, so it stays out of access logs.
+    return request(`/scrapers/oauth/${platform}/callback`, {
       method: 'POST',
+      body: JSON.stringify({ code }),
     })
   }
 

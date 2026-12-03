@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { APIService } from '@/lib/api';
@@ -16,7 +17,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   // Dev mode is opt-in via VITE_DEV_MODE
-  const isDevMode = import.meta.env.VITE_DEV_MODE === 'true';
+  const isDevMode = isDevModeEnabled();
 
   if (isDevMode) {
     return <DevAuthProvider>{children}</DevAuthProvider>;

@@ -7,6 +7,7 @@
  */
 console.log('📦 [App.tsx] Loading imports...')
 
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useEffect, useLayoutEffect, useState, useMemo, useRef, type MouseEvent } from 'react'
 import { Routes, Route, Navigate, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -131,7 +132,7 @@ function App() {
   const oauthProcessedRef = useRef(false)
   const [ravelryAuthTimestamp, setRavelryAuthTimestamp] = useState(0)
   const isTestEnv = import.meta.env.MODE === 'test'
-  const devMode = import.meta.env.VITE_DEV_MODE === 'true'
+  const devMode = isDevModeEnabled()
   const [adminVerboseLoggingEnabled, setAdminVerboseLoggingEnabled] = useState(true)
 
   useEffect(() => {
@@ -1027,7 +1028,7 @@ function App() {
 
       // In production, require user to be logged in before processing Ravelry OAuth callback
       // In dev mode, we can proceed without waiting since DevAuthProvider handles it
-      const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+      const isDevMode = isDevModeEnabled()
       if (!authUser && !isDevMode) {
         if (code) {
           console.warn('[App OAuth] ⚠️  Ravelry OAuth callback received but user not logged in')
@@ -1462,7 +1463,7 @@ function App() {
       return
     }
 
-    if (import.meta.env.VITE_DEV_MODE === 'true' && authUser) {
+    if (isDevModeEnabled() && authUser) {
       // In dev mode, OAuth signIn may be a no-op. Ensure login clicks still produce a
       // usable signed-in UI state and preserve return behavior for product-page actions.
       setUser((current) => {
@@ -2431,7 +2432,7 @@ function AuthCallback() {
   useEffect(() => {
     const process = async () => {
       try {
-        const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+        const isDevMode = isDevModeEnabled()
         if (isDevMode) {
           // In dev mode we bypass Supabase entirely
           return

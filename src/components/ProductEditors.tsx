@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { UserCircle, Check, X, Clock } from '@phosphor-icons/react'
@@ -42,7 +43,7 @@ export function ProductEditors({
       const productEditors = await APIService.getProductOwners(productId)
       setEditors(productEditors)
 
-      if (import.meta.env.VITE_DEV_MODE === 'true') {
+      if (isDevModeEnabled()) {
         console.log('[ProductEditors][editor-debug] owners endpoint snapshot', {
           productId,
           ownersCount: productEditors.length,
@@ -64,7 +65,7 @@ export function ProductEditors({
   }, [isBrowser, isEditor, productId, userAccount?.id, userAccount?.username])
 
   useEffect(() => {
-    if (import.meta.env.VITE_DEV_MODE !== 'true') return
+    if (!isDevModeEnabled()) return
 
     const showsNoEditorsMessage = !loading && editors.length === 0
     if (showsNoEditorsMessage && isEditor) {
