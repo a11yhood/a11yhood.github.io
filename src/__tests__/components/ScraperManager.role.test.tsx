@@ -95,3 +95,31 @@ describe('ScraperManager source bulk delete', () => {
     expect(deleteProductSpy).not.toHaveBeenCalled()
   })
 })
+
+describe('ScraperManager individual scraper buttons', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('lists only sources that have a scraper, not every approved website', async () => {
+    vi.spyOn(APIService, 'getProductSources').mockResolvedValue([
+      { name: 'GitHub', count: 3 },
+      { name: 'Ravelry', count: 2 },
+      { name: 'AbleData', count: 32 },
+      { name: 'User-Submitted', count: 5 },
+    ])
+    vi.spyOn(APIService, 'getProductCountBySource').mockResolvedValue(0)
+
+    render(
+      <ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />
+    )
+
+    const runButtons = await waitFor(() => {
+      const found = screen.getAllByTitle('Test with 5 products')
+      expect(found.length).toBe(2)
+      return found
+    })
+    expect(runButtons).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /AbleData/ })).toBeNull()
+  })
+})

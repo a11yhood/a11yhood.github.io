@@ -28,6 +28,8 @@ import { useNotifications } from '@/contexts/NotificationContext'
 import { formatSourceLabel } from '@/lib/utils'
 import MarkdownText from '@/components/ui/MarkdownText'
 
+const SCRAPABLE_SOURCES = ['github', 'thingiverse', 'ravelry']
+
 /** Shape of errors thrown by APIService — only the fields we actually probe. */
 type ApiErrorLike = { status?: number; data?: unknown; message?: unknown }
 
@@ -105,6 +107,12 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
     loadSources()
   }, [])
 
+  // Only these sources have a scraper; other approved websites just hold products.
+  const scrapableSources = useMemo(
+    () => knownSources.filter(s => SCRAPABLE_SOURCES.includes(s.toLowerCase())),
+    [knownSources],
+  )
+
   const allSources = useMemo(() => {
     return Array.from(new Set([...knownSources, ...availableSources]))
   }, [knownSources, availableSources])
@@ -163,7 +171,6 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
     setShowDebug(true)
     
     // Determine which sources to scrape - use known sources from backend
-    const scrapableSources = knownSources.filter(s => s.toLowerCase() !== 'user-submitted')
     const sourcesToRun = specificSource ? [specificSource] : scrapableSources
     
     const initialDebugInfo: ScraperDebugInfo[] = sourcesToRun.map(source => ({
@@ -595,8 +602,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
             <div className="flex flex-col gap-3">
               <p className="text-sm font-medium">Run Individual Scrapers:</p>
               <div className="flex flex-wrap gap-2">
-                {knownSources
-                  .filter(source => source.toLowerCase() !== 'user-submitted')
+                {scrapableSources
                   .map(source => {
                     const sourceLower = source.toLowerCase()
                     const hasSearchTerms = ['github', 'thingiverse', 'ravelry'].includes(sourceLower)
