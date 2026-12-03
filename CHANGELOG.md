@@ -9,6 +9,8 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-12-02
+
 ### Security
 
 - The Ravelry and Thingiverse sign-in code is sent to the backend in a request body instead of the address, so it stays out of access logs. Needs backend 0.6.10 or later.
