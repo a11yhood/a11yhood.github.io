@@ -159,4 +159,23 @@ describe('ScraperManager individual scraper buttons', () => {
     await waitFor(() => expect(screen.getByText(/Ravelry token not found/)).toBeTruthy())
     expect(trigger).not.toHaveBeenCalled()
   })
+
+  it('"Run All" and single runs send the same lowercase name and check authorization by it', async () => {
+    mockSources()
+    vi.spyOn(APIService, 'getAvailableScrapers').mockResolvedValue([
+      scraper('Ravelry', 'Ravelry', { requiresOauth: true, isAuthorized: false }),
+      scraper('GitHub', 'GitHub', { oauthOptional: true }),
+    ])
+    const trigger = vi.spyOn(APIService, 'triggerScraper').mockResolvedValue(undefined as never)
+    vi.spyOn(APIService, 'getAllProducts').mockResolvedValue([] as Product[])
+
+    render(<ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />)
+
+    await screen.findByRole('button', { name: /^Ravelry$/ })
+    fireEvent.click(screen.getByRole('button', { name: /Run All Scrapers/ }))
+
+    await waitFor(() => expect(trigger).toHaveBeenCalledTimes(1))
+    expect(trigger).toHaveBeenCalledWith('github', false, undefined)
+    await waitFor(() => expect(screen.getByText(/Ravelry token not found/)).toBeTruthy())
+  })
 })

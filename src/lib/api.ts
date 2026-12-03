@@ -665,7 +665,6 @@ function buildProductImagePayload(input: {
   return buildImagePayloadFromUrl(imageUrl, imageAlt)
 }
 
-/** Connection status of a scraper platform. The backend never returns secrets or tokens. */
 /** A scraper the backend can run, and how it authenticates. */
 export type AvailableScraper = {
   name: string
@@ -677,6 +676,7 @@ export type AvailableScraper = {
   isAuthorized: boolean | null
 }
 
+/** Connection status of a scraper platform. The backend never returns secrets or tokens. */
 export type OAuthConnectionStatus = {
   platform?: string
   clientId?: string

@@ -184,7 +184,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
     }
 
     // Determine which sources to scrape
-    const sourcesToRun = specificSource ? [specificSource] : currentScrapers.map(s => s.name)
+    const sourcesToRun = specificSource ? [specificSource] : currentScrapers.map(s => s.name.toLowerCase())
     
     const initialDebugInfo: ScraperDebugInfo[] = sourcesToRun.map(source => ({
       source,
@@ -218,7 +218,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
           
           try {
             // The backend holds the tokens; check it has one before starting a run
-            const scraper = currentScrapers.find(s => s.name === source)
+            const scraper = currentScrapers.find(s => s.name.toLowerCase() === source)
             if (scraper?.requiresOauth && !scraper.isAuthorized) {
               throw new Error(`${scraper.label} token not found. Please authorize in admin settings.`)
             }
