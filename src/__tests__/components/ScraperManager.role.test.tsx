@@ -129,7 +129,7 @@ describe('ScraperManager individual scraper buttons', () => {
 
     render(<ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />)
 
-    await waitFor(() => expect(screen.getAllByTitle('Test with 5 products')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Test' })).toHaveLength(2))
     expect(screen.getByRole('button', { name: /New Site/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /AbleData/ })).toBeNull()
   })
@@ -141,7 +141,7 @@ describe('ScraperManager individual scraper buttons', () => {
     render(<ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />)
 
     await waitFor(() => expect(APIService.getAvailableScrapers).toHaveBeenCalled())
-    expect(screen.queryAllByTitle('Test with 5 products')).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: 'Test' })).toHaveLength(0)
   })
 
   it('does not start a scraper that needs authorization the backend says is missing', async () => {
