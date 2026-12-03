@@ -665,6 +665,17 @@ function buildProductImagePayload(input: {
   return buildImagePayloadFromUrl(imageUrl, imageAlt)
 }
 
+/** A scraper the backend can run, and how it authenticates. */
+export type AvailableScraper = {
+  name: string
+  label: string
+  requiresOauth: boolean
+  oauthOptional: boolean
+  hasSearchTerms: boolean
+  /** Whether an access token is stored; null when the scraper doesn't use OAuth. */
+  isAuthorized: boolean | null
+}
+
 /** Connection status of a scraper platform. The backend never returns secrets or tokens. */
 export type OAuthConnectionStatus = {
   platform?: string
@@ -1316,6 +1327,10 @@ export class APIService {
   static async getProductSources(): Promise<Array<{ name: string; count: number }>> {
     const data = await request<{ sources: Array<{ name: string; count: number }> }>('/products/sources')
     return data.sources || []
+  }
+
+  static async getAvailableScrapers(): Promise<AvailableScraper[]> {
+    return request<AvailableScraper[]>('/scrapers/available')
   }
 
   static async getPopularTags(limit: number = 10): Promise<string[]> {
