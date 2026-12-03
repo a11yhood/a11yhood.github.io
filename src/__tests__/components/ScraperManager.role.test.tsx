@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { ScraperManager } from '@/components/ScraperManager'
-import { APIService } from '@/lib/api'
+import { APIService, type AvailableScraper } from '@/lib/api'
 import type { Product } from '@/lib/types'
 
 const products: Product[] = [
@@ -101,25 +101,62 @@ describe('ScraperManager individual scraper buttons', () => {
     vi.restoreAllMocks()
   })
 
-  it('lists only sources that have a scraper, not every approved website', async () => {
+  const scraper = (name: string, label: string, extra: Partial<AvailableScraper> = {}): AvailableScraper => ({
+    name,
+    label,
+    requiresOauth: false,
+    oauthOptional: false,
+    hasSearchTerms: true,
+    isAuthorized: null,
+    ...extra,
+  })
+
+  function mockSources() {
     vi.spyOn(APIService, 'getProductSources').mockResolvedValue([
       { name: 'GitHub', count: 3 },
-      { name: 'Ravelry', count: 2 },
       { name: 'AbleData', count: 32 },
       { name: 'User-Submitted', count: 5 },
     ])
     vi.spyOn(APIService, 'getProductCountBySource').mockResolvedValue(0)
+  }
 
-    render(
-      <ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />
-    )
+  it('lists the scrapers the backend reports, not every approved website', async () => {
+    mockSources()
+    vi.spyOn(APIService, 'getAvailableScrapers').mockResolvedValue([
+      scraper('github', 'GitHub', { oauthOptional: true }),
+      scraper('newsite', 'New Site'),
+    ])
 
-    const runButtons = await waitFor(() => {
-      const found = screen.getAllByTitle('Test with 5 products')
-      expect(found.length).toBe(2)
-      return found
-    })
-    expect(runButtons).toHaveLength(2)
+    render(<ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />)
+
+    await waitFor(() => expect(screen.getAllByTitle('Test with 5 products')).toHaveLength(2))
+    expect(screen.getByRole('button', { name: /New Site/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /AbleData/ })).toBeNull()
+  })
+
+  it('shows no scraper buttons when the list cannot be loaded', async () => {
+    mockSources()
+    vi.spyOn(APIService, 'getAvailableScrapers').mockRejectedValue(new Error('nope'))
+
+    render(<ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />)
+
+    await waitFor(() => expect(APIService.getAvailableScrapers).toHaveBeenCalled())
+    expect(screen.queryAllByTitle('Test with 5 products')).toHaveLength(0)
+  })
+
+  it('does not start a scraper that needs authorization the backend says is missing', async () => {
+    mockSources()
+    vi.spyOn(APIService, 'getAvailableScrapers').mockResolvedValue([
+      scraper('ravelry', 'Ravelry', { requiresOauth: true, isAuthorized: false }),
+    ])
+    const trigger = vi.spyOn(APIService, 'triggerScraper').mockResolvedValue(undefined as never)
+    vi.spyOn(APIService, 'getAllProducts').mockResolvedValue([] as Product[])
+
+    render(<ScraperManager products={products} onProductsUpdate={() => {}} role="admin" currentUserId="u1" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Ravelry$/ }))
+
+    await waitFor(() => expect(screen.getByText(/Ravelry token not found/)).toBeTruthy())
+    expect(trigger).not.toHaveBeenCalled()
   })
 })

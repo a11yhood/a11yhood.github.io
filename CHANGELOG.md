@@ -9,6 +9,11 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Changed
+
+- The admin scraper controls list only the scrapers the backend reports (new `GET /api/scrapers/available`), instead of every approved website, and use the backend's authorization status instead of per-site checks. Needs a backend release that includes that endpoint.
+- Removed the unused legacy OAuth2 scraper module.
+
 ## [0.6.6] - 2026-12-02
 
 ### Security
