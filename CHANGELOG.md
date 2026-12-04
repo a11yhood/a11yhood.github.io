@@ -9,6 +9,11 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Fixed
+
+- Product page rating, signed out: the "Sign in to rate this product" button wrapped five star radio buttons, and a second button showed "Rate this product" but was named "Sign in to rate this product". Voice control offered the stars as targets that did nothing, and "click Rate this product" did not match (WCAG 4.1.2, 2.5.3). It is now one button named "Rate this product (sign in required)", with decorative stars. See #73.
+- Read-only star ratings are announced once as "Rated 3.5 out of 5 stars" (or "Not yet rated") instead of as five unchecked radio buttons, and the rating buttons say "Rate 1 star" rather than "Rate 1 stars".
+
 ## [0.6.8] - 2026-12-04
 
 ### Fixed
