@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -44,7 +45,7 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
   const { notify } = useNotifications()
   const navigate = useNavigate()
   const location = useLocation()
-  const devMode = import.meta.env.VITE_DEV_MODE === 'true'
+  const devMode = isDevModeEnabled()
   const canAccessAdmin = (userAccount?.role === 'admin' || userAccount?.role === 'moderator')
   const [requestSource, setRequestSource] = useState<{ domain: string; url?: string; message?: string } | null>(null)
   const productSubmissionRef = useRef<ProductSubmissionRef>(null)

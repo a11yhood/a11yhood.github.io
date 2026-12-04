@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { UserCircle, Check, X, Clock } from '@phosphor-icons/react'
@@ -42,7 +43,7 @@ export function ProductEditors({
       const productEditors = await APIService.getProductOwners(productId)
       setEditors(productEditors)
 
-      if (import.meta.env.VITE_DEV_MODE === 'true') {
+      if (isDevModeEnabled()) {
         console.log('[ProductEditors][editor-debug] owners endpoint snapshot', {
           productId,
           ownersCount: productEditors.length,
@@ -64,7 +65,7 @@ export function ProductEditors({
   }, [isBrowser, isEditor, productId, userAccount?.id, userAccount?.username])
 
   useEffect(() => {
-    if (import.meta.env.VITE_DEV_MODE !== 'true') return
+    if (!isDevModeEnabled()) return
 
     const showsNoEditorsMessage = !loading && editors.length === 0
     if (showsNoEditorsMessage && isEditor) {
@@ -138,7 +139,7 @@ export function ProductEditors({
         return
       }
 
-      await APIService.createUserRequest({
+      const created = await APIService.createUserRequest({
         userId: userAccount.id,
         userName: userAccount.username ?? userAccount.id,
         userAvatarUrl: userAccount.avatarUrl,
@@ -147,10 +148,20 @@ export function ProductEditors({
         productId,
       })
 
-      notify.success('Management request submitted')
-      setHasExistingRequest(true)
       setShowRequestForm(false)
       setRequestMessage('')
+
+      // The backend approves the request at once when nobody owns the product.
+      if (created.status === 'approved') {
+        notify.success('You are now an editor of this product')
+        // Neither refresh waits for the other, so editing controls appear sooner.
+        void loadEditors()
+        onEditorsChange?.()
+        return
+      }
+
+      notify.success('Management request submitted')
+      setHasExistingRequest(true)
       checkExistingRequest()
     } catch (error) {
       console.error('Failed to submit editor request:', error)

@@ -9,11 +9,47 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-03
+
+### Changed
+
+- The admin scraper controls list only the scrapers the backend reports (new `GET /api/scrapers/available`), instead of every approved website, and use the backend's authorization status instead of per-site checks. Needs backend 0.6.11 or later.
+- Removed the unused legacy OAuth2 scraper module.
+
+## [0.6.6] - 2026-12-02
+
+### Security
+
+- The Ravelry and Thingiverse sign-in code is sent to the backend in a request body instead of the address, so it stays out of access logs. Needs backend 0.6.10 or later.
+- The local dev sign-in cannot be switched on for the live site: the release workflow sets it off, a Vercel production build fails if it is on, and it is ignored on a11yhood.org.
+
+### Fixed
+
+- The footer shows the release version instead of "Version unknown" on the live site. The build reads it from this changelog when no tag is available.
+
+## [0.6.5] - 2026-12-02
+
+### Security
+
+- OAuth credentials for scraper sources are kept by the backend only. Values saved in the browser by earlier versions are deleted when the app loads, and diagnostics no longer show secrets. Release together with the matching backend.
+
+## [0.6.4] - 2026-11-30
+
+### Changed
+
+- Asking to edit a product that nobody owns now makes you its editor right away.
+
+## [0.6.3] - 2026-11-30
+
 ### Changed
 
 - Local development, CI and Vercel use Node.js 24. Node.js 20 reached end of life in April 2026. See a11yhood/a11yhood.github.io#599.
 - CI: documentation-only PRs no longer need the full backend suite, and adding an unrelated label no longer reports a passing `test-with-backend` check.
 - The old `a11yhood.github.io` address redirects to `a11yhood.org` once the **Publish GitHub Pages redirect** workflow has run.
+
+### Security
+
+- Hardened how page metadata is inserted for link previews.
 
 ### Fixed
 

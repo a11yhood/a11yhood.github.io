@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -176,7 +177,7 @@ export function ProductListPage({
     const totalPages = Math.max(1, Math.ceil(totalProductCount / pageSize))
     const paginatedProducts = products
     const normalizedSearchQuery = searchQuery.trim().toLowerCase()
-    const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+    const isDevMode = isDevModeEnabled()
 
     const handleOpenAddForTargets = (productTargets: string[], defaults?: { name?: string; description?: string; isPublic?: boolean }) => {
         const sanitizedTargets = productTargets

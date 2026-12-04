@@ -20,13 +20,14 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Product } from '@/lib/types'
-import { APIService } from '@/lib/api'
-import { RavelryOAuthManager } from '@/lib/scrapers/ravelry-oauth'
-import { ThingiverseOAuthManager } from '@/lib/scrapers/thingiverse'
+import { APIService, type AvailableScraper } from '@/lib/api'
 import { Download, CircleNotch, Pencil, Trash, Play, Clock, Check, Bug, CheckCircle, XCircle, HourglassHigh, DownloadSimple, Gear, Plus } from '@phosphor-icons/react'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { formatSourceLabel } from '@/lib/utils'
 import MarkdownText from '@/components/ui/MarkdownText'
+
+// The search-terms dialog below keeps a list per platform, so it only handles these.
+const SEARCH_TERM_PLATFORMS = ['github', 'thingiverse', 'ravelry']
 
 /** Shape of errors thrown by APIService — only the fields we actually probe. */
 type ApiErrorLike = { status?: number; data?: unknown; message?: unknown }
@@ -105,6 +106,17 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
     loadSources()
   }, [])
 
+  // The backend says which sources have a scraper; other approved websites just hold products.
+  const [scrapers, setScrapers] = useState<AvailableScraper[]>([])
+  useEffect(() => {
+    APIService.getAvailableScrapers()
+      .then(setScrapers)
+      .catch(error => {
+        console.error('[ScraperManager] Failed to load available scrapers:', error)
+        setScrapers([])
+      })
+  }, [])
+
   const allSources = useMemo(() => {
     return Array.from(new Set([...knownSources, ...availableSources]))
   }, [knownSources, availableSources])
@@ -162,9 +174,17 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
     setScraping(true)
     setShowDebug(true)
     
-    // Determine which sources to scrape - use known sources from backend
-    const scrapableSources = knownSources.filter(s => s.toLowerCase() !== 'user-submitted')
-    const sourcesToRun = specificSource ? [specificSource] : scrapableSources
+    // Re-read scraper status so a token authorized since page load counts.
+    let currentScrapers = scrapers
+    try {
+      currentScrapers = await APIService.getAvailableScrapers()
+      setScrapers(currentScrapers)
+    } catch (error) {
+      console.error('[ScraperManager] Could not refresh scraper status:', error)
+    }
+
+    // Determine which sources to scrape
+    const sourcesToRun = specificSource ? [specificSource] : currentScrapers.map(s => s.name.toLowerCase())
     
     const initialDebugInfo: ScraperDebugInfo[] = sourcesToRun.map(source => ({
       source,
@@ -197,30 +217,10 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
           ))
           
           try {
-            // If running Ravelry, ensure token/config is present and re-saved to backend
-            if (source === 'ravelry') {
-              console.log('[ScraperManager] Ravelry scraper: ensuring token is saved to backend...')
-              const tokenSaved = await RavelryOAuthManager.ensureTokenSaved()
-              if (!tokenSaved) {
-                throw new Error('Ravelry token not found. Please authorize in admin settings.')
-              }
-              console.log('[ScraperManager] Ravelry token confirmed and re-synced with backend')
-            }
-
-            // If running Thingiverse, ensure token/config exists and heal backend
-            if (source === 'thingiverse') {
-              console.log('[ScraperManager] Thingiverse scraper: checking token/config...')
-              const config = await ThingiverseOAuthManager.getConfig()
-              if (!config?.accessToken) {
-                throw new Error('Thingiverse token not found. Please authorize in admin settings.')
-              }
-              try {
-                await ThingiverseOAuthManager.saveConfig(config)
-                console.log('[ScraperManager] Thingiverse token confirmed and re-synced with backend')
-              } catch (err) {
-                console.error('[ScraperManager] Thingiverse token re-save failed:', err)
-                throw new Error('Thingiverse token could not be saved. Please re-authorize in admin settings.')
-              }
+            // The backend holds the tokens; check it has one before starting a run
+            const scraper = currentScrapers.find(s => s.name.toLowerCase() === source)
+            if (scraper?.requiresOauth && !scraper.isAuthorized) {
+              throw new Error(`${scraper.label} token not found. Please authorize in admin settings.`)
             }
 
             // Call backend API to trigger scraper (backend will get tokens from database)
@@ -613,11 +613,11 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
             <div className="flex flex-col gap-3">
               <p className="text-sm font-medium">Run Individual Scrapers:</p>
               <div className="flex flex-wrap gap-2">
-                {knownSources
-                  .filter(source => source.toLowerCase() !== 'user-submitted')
-                  .map(source => {
+                {scrapers
+                  .map(scraper => {
+                    const source = scraper.name
                     const sourceLower = source.toLowerCase()
-                    const hasSearchTerms = ['github', 'thingiverse', 'ravelry'].includes(sourceLower)
+                    const hasSearchTerms = scraper.hasSearchTerms && SEARCH_TERM_PLATFORMS.includes(sourceLower)
                     
                     return (
                       <div key={source} className="flex gap-1">
@@ -629,7 +629,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
                           className="flex items-center gap-2"
                         >
                           <Play size={16} />
-                          {formatSourceLabel(source)}
+                          {scraper.label}
                         </Button>
                         <Button
                           variant="ghost"

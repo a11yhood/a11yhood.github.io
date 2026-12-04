@@ -665,6 +665,30 @@ function buildProductImagePayload(input: {
   return buildImagePayloadFromUrl(imageUrl, imageAlt)
 }
 
+/** A scraper the backend can run, and how it authenticates. */
+export type AvailableScraper = {
+  name: string
+  label: string
+  requiresOauth: boolean
+  oauthOptional: boolean
+  hasSearchTerms: boolean
+  /** Whether an access token is stored; null when the scraper doesn't use OAuth. */
+  isAuthorized: boolean | null
+}
+
+/** Connection status of a scraper platform. The backend never returns secrets or tokens. */
+export type OAuthConnectionStatus = {
+  platform?: string
+  clientId?: string
+  redirectUri?: string
+  tokenExpiresAt?: string | null
+  hasClientSecret?: boolean
+  hasAccessToken?: boolean
+  hasRefreshToken?: boolean
+  isAuthorized?: boolean
+  appName?: string
+}
+
 export class APIService {
   private static normalizeCollection(collection: Collection): Collection {
     const raw = collection as Collection & {
@@ -1305,6 +1329,10 @@ export class APIService {
     return data.sources || []
   }
 
+  static async getAvailableScrapers(): Promise<AvailableScraper[]> {
+    return request<AvailableScraper[]>('/scrapers/available')
+  }
+
   static async getPopularTags(limit: number = 10): Promise<string[]> {
     const data = await request<{ tags: string[] }>(`/products/tags?limit=${limit}`)
     return data.tags || []
@@ -1799,10 +1827,9 @@ export class APIService {
     })
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static async getOAuthConfig(platform: string): Promise<any | null> {
+  static async getOAuthConfig(platform: string): Promise<OAuthConnectionStatus | null> {
     try {
-      return await request(`/scrapers/oauth/${platform}/config`)
+      return await request<OAuthConnectionStatus>(`/scrapers/oauth/${platform}/config`)
     } catch (error) {
       // Missing config is an expected state before credentials are saved.
       if (error instanceof APIError && error.status === 404) {
@@ -1831,8 +1858,10 @@ export class APIService {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   static async completeOAuthCallback(platform: string, code: string): Promise<any> {
-    return request(`/scrapers/oauth/${platform}/callback?code=${encodeURIComponent(code)}`, {
+    // The code goes in the body, not the URL, so it stays out of access logs.
+    return request(`/scrapers/oauth/${platform}/callback`, {
       method: 'POST',
+      body: JSON.stringify({ code }),
     })
   }
 

@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { RavelryOAuthManager } from '@/lib/scrapers/ravelry-oauth'
 import { APIService } from '@/lib/api'
 
-// Backend as the admin API would return it: tokens cleared, client credentials kept.
+// Backend as the admin API returns it: connection status only, never secrets or tokens.
 const backend: { cfg: Record<string, unknown> | null } = { cfg: null }
 
 vi.mock('@/lib/api', () => ({
@@ -35,7 +35,7 @@ async function renderSettings() {
 describe('RavelrySettings connection states', () => {
   beforeEach(() => {
     localStorage.clear()
-    backend.cfg = { clientId: 'abc', clientSecret: 'secret', redirectUri: 'x', accessToken: null, refreshToken: null }
+    backend.cfg = { clientId: 'abc', redirectUri: 'x', hasClientSecret: true, hasAccessToken: false }
   })
 
   it('offers Connect when credentials are saved but there is no token', async () => {
@@ -55,45 +55,52 @@ describe('RavelrySettings connection states', () => {
   })
 
   it('shows the credentials form when Update Credentials is used while connected', async () => {
-    backend.cfg = { ...backend.cfg, accessToken: 'token' }
+    backend.cfg = { ...backend.cfg, hasAccessToken: true }
     await renderSettings()
     fireEvent.click(screen.getByRole('button', { name: 'Update Credentials' }))
     expect(screen.getByLabelText('Ravelry Client ID')).toBeInTheDocument()
   })
 
-  it('does not claim to be connected when localStorage has a token the backend no longer has', async () => {
+  it('ignores anything left in localStorage and trusts the backend', async () => {
     localStorage.setItem(
       'ravelry-oauth-config',
       JSON.stringify({ clientId: 'abc', clientSecret: 'secret', accessToken: 'stale-token' }),
     )
-    // backend.cfg has accessToken: null (set in beforeEach)
+    // backend.cfg has no access token (set in beforeEach)
     await renderSettings()
 
     expect(screen.queryByText('Connected to Ravelry')).toBeNull()
     expect(screen.getByRole('button', { name: 'Connect to Ravelry' })).toBeInTheDocument()
   })
 
-  it('trusts the local token when the backend has one', async () => {
-    localStorage.setItem(
-      'ravelry-oauth-config',
-      JSON.stringify({ clientId: 'abc', clientSecret: 'secret', accessToken: 'token' }),
-    )
-    backend.cfg = { ...backend.cfg, accessToken: 'token' }
+  it('sends new credentials to the backend and keeps none in the browser', async () => {
+    const stored = vi.spyOn(localStorage, 'setItem')
     await renderSettings()
+    fireEvent.click(screen.getByRole('button', { name: 'Update Credentials' }))
+    fireEvent.change(screen.getByLabelText('Ravelry Client ID'), { target: { value: 'new-id' } })
+    fireEvent.change(screen.getByLabelText('Ravelry Client Secret'), { target: { value: 'new-secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Credentials' }))
 
-    expect(screen.getByText('Connected to Ravelry')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByLabelText('Ravelry Client Secret')).toBeNull())
+    expect(APIService.upsertOAuthConfig).toHaveBeenCalledWith(
+      'ravelry',
+      expect.objectContaining({ clientId: 'new-id', clientSecret: 'new-secret' }),
+    )
+    expect(JSON.stringify(stored.mock.calls)).not.toContain('new-secret')
+    stored.mockRestore()
   })
 
-  it('checks the backend only once per isAuthorized() call', async () => {
-    localStorage.setItem(
-      'ravelry-oauth-config',
-      JSON.stringify({ clientId: 'abc', clientSecret: 'secret', accessToken: 'token' }),
-    )
-    backend.cfg = { ...backend.cfg, accessToken: 'token' }
-    vi.mocked(APIService.getOAuthConfig).mockClear()
+  it('completes authorization without storing the code or any token', async () => {
+    backend.cfg = { ...backend.cfg, hasAccessToken: true }
+    const stored = vi.spyOn(localStorage, 'setItem')
 
-    expect(await RavelryOAuthManager.isAuthorized()).toBe(true)
-    expect(APIService.getOAuthConfig).toHaveBeenCalledTimes(1)
+    expect(await RavelryOAuthManager.exchangeCodeForToken('one-time-code', 'x')).toBe(true)
+
+    expect(APIService.completeOAuthCallback).toHaveBeenCalledWith('ravelry', 'one-time-code')
+    expect(APIService.saveOAuthToken).not.toHaveBeenCalled()
+    expect(stored).toHaveBeenCalled()
+    expect(JSON.stringify(stored.mock.calls)).not.toContain('one-time-code')
+    stored.mockRestore()
   })
 
   it('shows a persistent error when saving credentials fails', async () => {
