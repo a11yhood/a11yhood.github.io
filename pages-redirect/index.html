@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>a11yhood has moved to a11yhood.org</title>
+    <link rel="canonical" href="https://a11yhood.org/" />
+    <script>
+      // Keep the path, query and fragment so old links reach the same page.
+      // The host is fixed, so the address bar can't send visitors elsewhere.
+      var target = 'https://a11yhood.org' + location.pathname + location.search + location.hash;
+      location.replace(target);
+    </script>
+    <!-- Fallback without JavaScript: go to the home page. -->
+    <noscript><meta http-equiv="refresh" content="0; url=https://a11yhood.org/" /></noscript>
+  </head>
+  <body>
+    <main>
+      <h1>a11yhood has moved</h1>
+      <p><a id="new-address" href="https://a11yhood.org/">Continue to a11yhood.org</a></p>
+    </main>
+    <script>
+      document.getElementById('new-address').href = target;
+    </script>
+  </body>
+</html>

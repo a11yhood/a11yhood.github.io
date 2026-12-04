@@ -19,15 +19,6 @@ type RavelryFlowLog = {
   error?: string
 }
 
-/** Token save attempt log — tracks success status and error details. */
-type SaveLog = {
-  success?: boolean
-  message?: string
-  status?: number
-  error?: string
-  data?: unknown
-}
-
 type RavelrySettingsProps = {
   onAuthComplete?: () => void
   products?: Product[]
@@ -38,7 +29,6 @@ type RavelrySettingsProps = {
 export function RavelrySettings({ onAuthComplete, products: _products = [], onProductsUpdate, ravelryAuthTimestamp }: RavelrySettingsProps) {
   const { notify } = useNotifications()
   const [isAuthorized, setIsAuthorized] = useState(false)
-  const [username, setUsername] = useState<string>('')
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const [isScrapingAfterAuth, setIsScrapingAfterAuth] = useState(false)
   
@@ -48,7 +38,6 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
   const [isSaving, setIsSaving] = useState(false)
   const [hasCredentials, setHasCredentials] = useState(false)
   const [oauthFlowLog, setOauthFlowLog] = useState<RavelryFlowLog | null>(null)
-  const [saveLog, setSaveLog] = useState<SaveLog | null>(null)
   const [showDiagnostics, setShowDiagnostics] = useState(false)
   const [credentialsError, setCredentialsError] = useState<string | null>(null)
 
@@ -66,16 +55,6 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
     }
   }
 
-  /** Safe JSON parse for save log, returns null if parsing fails. */
-  const parseSaveLog = (json: string): SaveLog | null => {
-    try {
-      const parsed = JSON.parse(json)
-      return parsed && typeof parsed === 'object' ? (parsed as SaveLog) : null
-    } catch {
-      return null
-    }
-  }
-
   const getRedirectUri = () => {
     return `${window.location.origin}/admin`
   }
@@ -87,24 +66,16 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
         const config = await RavelryOAuthManager.getConfig()
         console.log('[Ravelry] Auth check - config exists:', !!config)
         console.log('[Ravelry] Auth check - has clientId:', !!config?.clientId)
-        console.log('[Ravelry] Auth check - has accessToken:', !!config?.accessToken)
+        console.log('[Ravelry] Auth check - has accessToken:', !!config?.hasAccessToken)
         
-        setHasCredentials(!!(config?.clientId && config?.clientSecret))
+        setHasCredentials(!!(config?.clientId && config?.hasClientSecret))
         
         const authorized = await RavelryOAuthManager.isAuthorized()
         setIsAuthorized(authorized)
         
-        if (authorized) {
-          if (config?.username) {
-            setUsername(config.username)
-          }
-        }
-        
         const flowLogStr = localStorage.getItem('ravelry-oauth-flow-log')
         setOauthFlowLog(flowLogStr ? parseFlowLog(flowLogStr) : null)
-        
-        const saveLogStr = localStorage.getItem('ravelry-oauth-save-log')
-        setSaveLog(saveLogStr ? parseSaveLog(saveLogStr) : null)
+
       } catch (error) {
         console.error('Failed to check authorization:', error)
       } finally {
@@ -169,13 +140,8 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
       console.log('[Ravelry] → Client ID length:', clientId.trim().length)
       console.log('[Ravelry] → Client Secret length:', clientSecret.trim().length)
       
-      // Merge with existing config to preserve any existing token
-      const existingConfig = await RavelryOAuthManager.getConfig()
-      console.log('[Ravelry] → Existing config has token:', !!existingConfig?.accessToken)
-      
       const redirectUri = getRedirectUri()
       const config = {
-        ...existingConfig,
         clientId: clientId.trim(),
         clientSecret: clientSecret.trim(),
         redirectUri,
@@ -192,12 +158,12 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
       
       if (savedConfig) {
         console.log('[Ravelry] → Has clientId:', !!savedConfig.clientId)
-        console.log('[Ravelry] → Has clientSecret:', !!savedConfig.clientSecret)
+        console.log('[Ravelry] → Has clientSecret:', !!savedConfig.hasClientSecret)
         console.log('[Ravelry] → ClientId match:', savedConfig.clientId === clientId.trim())
       }
       
-      if (!savedConfig?.clientId) {
-        console.error('[Ravelry] ✗ Verification failed - no clientId in retrieved config!')
+      if (!savedConfig?.clientId || !savedConfig.hasClientSecret) {
+        console.error('[Ravelry] ✗ Verification failed - missing clientId or client secret after saving!')
         throw new Error('Failed to verify saved credentials')
       }
       
@@ -232,10 +198,10 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
       console.log('[Ravelry] → Client ID exists:', config.clientId.substring(0, 10) + '...')
     }
     
-    if (!config?.clientId || !config?.clientSecret) {
+    if (!config?.clientId || !config?.hasClientSecret) {
       console.error('[Ravelry] ✗ Missing OAuth credentials before authorize', {
         hasClientId: !!config?.clientId,
-        hasClientSecret: !!config?.clientSecret,
+        hasClientSecret: !!config?.hasClientSecret,
       })
       notify.error('Please save your Client ID and Secret first')
       setShowSetupForm(true)
@@ -287,7 +253,6 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
       setIsAuthorized(false)
       setHasCredentials(false)
       setShowSetupForm(false)
-      setUsername('')
       notify.success('Ravelry disconnected successfully')
     } catch (error) {
       console.error('Disconnect error:', error)
@@ -400,7 +365,7 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
               </div>
 
               <p className="text-xs text-muted-foreground">
-                These credentials are stored locally for setup and saved to the backend only after you complete OAuth.
+                Credentials are saved to the backend and are not shown again.
               </p>
 
               {credentialsError && (
@@ -469,7 +434,6 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
                 <CheckCircle size={24} className="text-green-600" weight="fill" />
                 <div>
                   <p className="font-medium text-green-900">Connected to Ravelry</p>
-                  {username && <p className="text-sm text-green-700">Username: {username}</p>}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -517,8 +481,8 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
           <AlertDescription className="text-sm space-y-2">
             <p className="font-semibold">🔒 Security & Privacy:</p>
             <ul className="list-disc list-inside space-y-1 text-xs ml-2">
-              <li>Your Client ID and Secret are stored in your browser (localStorage) and synced to the backend when available</li>
-              <li>Only you (the app owner) can access them</li>
+              <li>Your Client Secret and tokens are stored by the backend and are not kept in your browser</li>
+              <li>Only administrators can change them</li>
               <li>They never appear in your repository or code</li>
               <li>You can revoke access anytime from Ravelry's developer settings</li>
               <li>OAuth2 tokens are automatically refreshed when they expire</li>
@@ -569,57 +533,12 @@ export function RavelrySettings({ onAuthComplete, products: _products = [], onPr
                     </code>
                   </div>
                 )}
-                {saveLog && (
-                  <>
-                    <hr className="my-2" />
-                    <div className="space-y-1">
-                      <p className="text-xs font-medium">Token Save Status:</p>
-                      <code className={`block text-xs bg-(--color-bg) p-2 rounded ${saveLog.success ? 'text-green-600' : 'text-destructive'}`}>
-                        {saveLog.success ? '✓ Saved' : '✗ Failed'}
-                      </code>
-                    </div>
-                    {saveLog.message && (
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium">Message:</p>
-                        <code className="block text-xs bg-(--color-bg) p-2 rounded">
-                          {saveLog.message}
-                        </code>
-                      </div>
-                    )}
-                    {saveLog.status && (
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium">HTTP Status:</p>
-                        <code className="block text-xs bg-(--color-bg) p-2 rounded">
-                          {saveLog.status}
-                        </code>
-                      </div>
-                    )}
-                    {saveLog.error && (
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-destructive">Save Error:</p>
-                        <code className="block text-xs bg-(--color-bg) p-2 rounded text-destructive whitespace-pre-wrap">
-                          {saveLog.error}
-                        </code>
-                      </div>
-                    )}
-                    {saveLog.data && (
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium">Backend Response:</p>
-                        <code className="block text-xs bg-(--color-bg) p-2 rounded whitespace-pre-wrap overflow-auto max-h-48">
-                          {JSON.stringify(saveLog.data, null, 2)}
-                        </code>
-                      </div>
-                    )}
-                  </>
-                )}
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={async () => {
                     setOauthFlowLog(null)
-                    setSaveLog(null)
                     localStorage.removeItem('ravelry-oauth-flow-log')
-                    localStorage.removeItem('ravelry-oauth-save-log')
                     notify.success('Diagnostics cleared')
                   }}
                   className="w-full"

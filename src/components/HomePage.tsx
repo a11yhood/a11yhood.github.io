@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { MagnifyingGlass, ArrowRight } from '@phosphor-icons/react'
 import { getProductsPathForTag } from '@/lib/tagRoutes'
+import { createPlainTextSummary } from '@/lib/plainTextSummary'
 
 const RANDOM_PRODUCT_COUNT = 5
 const BLOG_POST_LIMIT = 10
@@ -63,11 +64,6 @@ export function HomePage({ products, blogPosts, blogPostsLoading, ratings, onRat
     }
   }
 
-  const truncateExcerpt = (text: string, maxLength: number = EXCERPT_MAX_LENGTH) => {
-    if (text.length <= maxLength) return text
-    return text.slice(0, maxLength).trim() + '...'
-  }
-
   const renderBlogContent = () => {
     if (blogPostsLoading) {
       return (
@@ -95,6 +91,9 @@ export function HomePage({ products, blogPosts, blogPostsLoading, ratings, onRat
           const displayDate = post.publishDate
             ? new Date(post.publishDate)
             : new Date(post.publishedAt || post.createdAt)
+          const excerptSummary = post.excerpt
+            ? createPlainTextSummary(post.excerpt, EXCERPT_MAX_LENGTH)
+            : ''
 
           return (
             <Link
@@ -125,9 +124,9 @@ export function HomePage({ products, blogPosts, blogPostsLoading, ratings, onRat
                       })}
                     </time>
                   </div>
-                  {post.excerpt && (
+                  {excerptSummary && (
                     <CardDescription className="text-base mt-2">
-                      {truncateExcerpt(post.excerpt)}
+                      {excerptSummary}
                     </CardDescription>
                   )}
                 </CardHeader>

@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -50,7 +51,7 @@ export function AddToCollectionDialog({
   const [hasManualSelectionChanges, setHasManualSelectionChanges] = useState(false)
   const prevOpenRef = useRef(false)
   const syncedSelectionSignatureRef = useRef('')
-  const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+  const isDevMode = isDevModeEnabled()
   const normalizedProductSlugs = useMemo(() => {
     return (productSlugs && productSlugs.length > 0)
       ? productSlugs.filter(Boolean)

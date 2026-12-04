@@ -7,6 +7,7 @@
  */
 console.log('📦 [App.tsx] Loading imports...')
 
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useEffect, useLayoutEffect, useState, useMemo, useRef, type MouseEvent } from 'react'
 import { Routes, Route, Navigate, useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ import { AboutPage } from '@/components/AboutPage'
 import { UserSignup } from '@/components/UserSignup'
 import { HomePage } from '@/components/HomePage'
 import { SearchPage } from '@/components/SearchPage'
-import { AddToCollectionTargets, Product, ProductUpdate, Rating, Discussion, UserData, UserAccount, BlogPost, Collection, CollectionCreateInput, CollectionEntry } from '@/lib/types'
+import { AddToCollectionDefaults, AddToCollectionTargets, Product, ProductUpdate, Rating, Discussion, UserData, UserAccount, BlogPost, Collection, CollectionCreateInput, CollectionEntry } from '@/lib/types'
 import { APIService, setAuthTokenGetter } from '@/lib/api'
 import { logger, setRuntimeLogLevel } from '@/lib/logger'
 import { createCollectionEntriesFromProductIds, getCollectionEntries, getCollectionProductEntries } from '@/lib/collectionUtils'
@@ -131,7 +132,7 @@ function App() {
   const oauthProcessedRef = useRef(false)
   const [ravelryAuthTimestamp, setRavelryAuthTimestamp] = useState(0)
   const isTestEnv = import.meta.env.MODE === 'test'
-  const devMode = import.meta.env.VITE_DEV_MODE === 'true'
+  const devMode = isDevModeEnabled()
   const [adminVerboseLoggingEnabled, setAdminVerboseLoggingEnabled] = useState(true)
 
   useEffect(() => {
@@ -994,9 +995,6 @@ function App() {
   useEffect(() => {
     const handleRavelryOAuth = async () => {
       console.log('[App OAuth] ========== OAUTH HANDLER CHECK ==========')
-      console.log('[App OAuth] → Current URL:', window.location.href)
-      console.log('[App OAuth] → Pathname:', window.location.pathname)
-      console.log('[App OAuth] → Search params:', window.location.search)
 
       // Check for OAuth callback params first
       const urlParams = new URLSearchParams(window.location.search)
@@ -1005,7 +1003,6 @@ function App() {
       const errorParam = urlParams.get('error')
       const isCallback = (code || errorParam) && window.location.pathname === '/admin'
 
-      console.log('[App OAuth] → Code in URL:', code ? `YES (${code.substring(0, 10)}...)` : 'NO')
       console.log('[App OAuth] → Is OAuth callback:', isCallback)
       console.log('[App OAuth] → oauthProcessed flag:', oauthProcessedRef.current)
       console.log('[App OAuth] → authUser:', authUser ? `${authUser.id}` : 'null')
@@ -1031,7 +1028,7 @@ function App() {
 
       // In production, require user to be logged in before processing Ravelry OAuth callback
       // In dev mode, we can proceed without waiting since DevAuthProvider handles it
-      const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+      const isDevMode = isDevModeEnabled()
       if (!authUser && !isDevMode) {
         if (code) {
           console.warn('[App OAuth] ⚠️  Ravelry OAuth callback received but user not logged in')
@@ -1042,7 +1039,6 @@ function App() {
         return
       }
 
-      console.log('[App OAuth] → State in URL:', state ? `YES (${state.substring(0, 16)}...)` : 'NO')
       console.log('[App OAuth] → Error in URL:', errorParam || 'NO')
       console.log('[App OAuth] → Path is /admin:', window.location.pathname === '/admin')
 
@@ -1061,17 +1057,12 @@ function App() {
         oauthProcessedRef.current = true
 
         console.log('[App OAuth] ========== OAUTH CALLBACK DETECTED ==========')
-        console.log('[App OAuth] → Authorization code received:', code.substring(0, 10) + '...')
-        console.log('[App OAuth] → State received:', state ? state.substring(0, 16) + '...' : 'MISSING')
-        console.log('[App OAuth] → Current URL:', window.location.href)
 
-        localStorage.setItem('ravelry-last-auth-code', code)
         localStorage.setItem('ravelry-oauth-flow-log', JSON.stringify({
           step: 'callback-received',
           timestamp: Date.now(),
           codeLength: code.length,
           hasState: !!state,
-          url: window.location.href,
         }))
 
         window.history.replaceState({}, document.title, '/admin')
@@ -1079,12 +1070,9 @@ function App() {
 
         try {
           const savedState = localStorage.getItem('ravelry-oauth-config-state')
-          console.log('[App OAuth] → Saved state:', savedState ? savedState.substring(0, 16) + '...' : 'MISSING')
 
           if (!state || !savedState || state !== savedState) {
             console.error('[App OAuth] ✗ State validation failed!')
-            console.error('[App OAuth]   - Received state:', state || 'MISSING')
-            console.error('[App OAuth]   - Expected state:', savedState || 'MISSING')
             
             showPageError('OAuth state validation failed. Please try again.')
             localStorage.removeItem('ravelry-oauth-config-state')
@@ -1096,13 +1084,13 @@ function App() {
 
           const config = await RavelryOAuthManager.getConfig()
 
-          if (!config?.clientId || !config?.clientSecret) {
+          if (!config?.clientId || !config?.hasClientSecret) {
             console.error('[App OAuth] ✗ No OAuth credentials found in config')
             localStorage.setItem('ravelry-oauth-flow-log', JSON.stringify({
               step: 'missing-credentials-before-exchange',
               timestamp: Date.now(),
               hasClientId: !!config?.clientId,
-              hasClientSecret: !!config?.clientSecret,
+              hasClientSecret: !!config?.hasClientSecret,
             }))
             showPageError('OAuth credentials not configured. Please set up your Client ID and Secret first.')
             return
@@ -1112,12 +1100,7 @@ function App() {
           console.log('[App OAuth] → Exchanging code for access token...')
 
           const redirectUri = `${window.location.origin}/admin`
-          const success = await RavelryOAuthManager.exchangeCodeForToken(
-            code,
-            config.clientId,
-            config.clientSecret,
-            redirectUri
-          )
+          const success = await RavelryOAuthManager.exchangeCodeForToken(code, redirectUri)
 
           console.log('[App OAuth] ← Exchange result:', success)
 
@@ -1480,7 +1463,7 @@ function App() {
       return
     }
 
-    if (import.meta.env.VITE_DEV_MODE === 'true' && authUser) {
+    if (isDevModeEnabled() && authUser) {
       // In dev mode, OAuth signIn may be a no-op. Ensure login clicks still produce a
       // usable signed-in UI state and preserve return behavior for product-page actions.
       setUser((current) => {
@@ -1584,6 +1567,19 @@ function App() {
   const handleProductCreated = async () => {
     // Reset page to 1 and let the consolidated fetch effect reload with proper pagination
     setCurrentPage(1)
+  }
+
+  const openAddToCollection = (defaults: AddToCollectionDefaults) => {
+    if (!user) {
+      handleLogin(`${location.pathname}${location.search}`)
+      return
+    }
+    setInitialCollectionName(defaults.name ?? '')
+    setInitialCollectionDescription(defaults.description ?? '')
+    setInitialCollectionEntries(defaults.entries)
+    setInitialPreselectedCollectionKeys(defaults.preselectedCollectionKeys ?? [])
+    setInitialCollectionIsPublic(defaults.isPublic ?? true)
+    setShowAddSearchResultsDialog(true)
   }
 
   const handleDeleteProduct = async (productSlug: string) => {
@@ -2222,15 +2218,7 @@ function App() {
                   onRate={handleRate}
                   onDeleteProduct={handleDeleteProduct}
                   onCreateCollection={handleCreateCollection}
-                  onOpenAddToCollection={(defaults) => {
-                    setInitialCollectionName(defaults.name ?? '')
-                    setInitialCollectionDescription(defaults.description ?? '')
-                    setInitialCollectionEntries(defaults.entries)
-                    setInitialPreselectedCollectionKeys(defaults.preselectedCollectionKeys ?? [])
-
-                    setInitialCollectionIsPublic(defaults.isPublic ?? true)
-                    setShowAddSearchResultsDialog(true)
-                  }}
+                  onOpenAddToCollection={openAddToCollection}
                   searchQuery={searchQuery}
                   onSearchChange={setSearchQuery}
                   searchInputValue={searchInputValue}
@@ -2299,15 +2287,8 @@ function App() {
                     setShowEditCollectionDialog(true)
                   }}
                   onCreateCollection={() => setShowCreateCollectionDialog(true)}
-                  onOpenAddToCollection={(defaults) => {
-                    setInitialCollectionName(defaults.name ?? '')
-                    setInitialCollectionDescription(defaults.description ?? '')
-                    setInitialCollectionEntries(defaults.entries)
-                    setInitialPreselectedCollectionKeys(defaults.preselectedCollectionKeys ?? [])
-
-                    setInitialCollectionIsPublic(defaults.isPublic ?? true)
-                    setShowAddSearchResultsDialog(true)
-                  }}
+                  onLogin={() => handleLogin('/collections')}
+                  onOpenAddToCollection={openAddToCollection}
                 />
               } />
               <Route path="/collections/:collectionSlug" element={
@@ -2324,15 +2305,7 @@ function App() {
                     setEditingCollection(collection)
                     setShowEditCollectionDialog(true)
                   }}
-                  onOpenAddToCollection={(defaults) => {
-                    setInitialCollectionName(defaults.name ?? '')
-                    setInitialCollectionDescription(defaults.description ?? '')
-                    setInitialCollectionEntries(defaults.entries)
-                    setInitialPreselectedCollectionKeys(defaults.preselectedCollectionKeys ?? [])
-
-                    setInitialCollectionIsPublic(defaults.isPublic ?? true)
-                    setShowAddSearchResultsDialog(true)
-                  }}
+                  onOpenAddToCollection={openAddToCollection}
                 />
               } />
               <Route path="/account/:username" element={
@@ -2459,7 +2432,7 @@ function AuthCallback() {
   useEffect(() => {
     const process = async () => {
       try {
-        const isDevMode = import.meta.env.VITE_DEV_MODE === 'true'
+        const isDevMode = isDevModeEnabled()
         if (isDevMode) {
           // In dev mode we bypass Supabase entirely
           return

@@ -183,7 +183,8 @@ describe('Empty State Status Announcements', () => {
     renderApp()
     
     await waitFor(() => {
-      const status = screen.getByRole('status', { hidden: true })
+      const main = screen.getByRole('main')
+      const status = main.querySelector('[role="status"][aria-atomic="true"]')
       expect(status).toBeInTheDocument()
     })
   })

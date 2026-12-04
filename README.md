@@ -4,6 +4,8 @@ This is the main repository for the [A11yhood front end website](https://a11yhoo
 
 To join our community and learn about contributing, go to the [community](https://github.com/a11yhood/community) repository. [Learn more](https://github.com/a11yhood)
 
+For our accessibility priorities, how to report a barrier, and what to expect in response, see [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
 ## Tech Stack
 
 ### Frontend
@@ -80,7 +82,7 @@ pixi --version
 ```
 ### Using Pixi
 
-Pixi provides the pinned Node version and the project tasks defined in `pixi.toml` (`pixi task list` shows them all). Prefer `pixi run <task>`; inside `pixi shell` the equivalent npm scripts also work. See [DEVELOPMENT.md](DEVELOPMENT.md) for the full local-development guide.
+Pixi provides Node.js 24 (the version CI and Vercel also use) and the project tasks defined in `pixi.toml` (`pixi task list` shows them all). Prefer `pixi run <task>`; inside `pixi shell` the equivalent npm scripts also work. See [DEVELOPMENT.md](DEVELOPMENT.md) for the full local-development guide.
 
 ### Installation
 
@@ -200,7 +202,7 @@ verification.
 
 ### Full Backend Test Validation
 
-The full backend-capable suite is intentionally manual-triggered:
+The full backend-capable suite is intentionally manual-triggered. PRs that change only documentation don't need it: `test-with-backend` passes without running tests. Every other PR needs the suite.
 
 - Internal PRs: add label `run-full-backend` to trigger [`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml).
 - Fork PRs: maintainers can comment `/run-full-backend`; [`.github/workflows/full-backend-from-comment.yml`](.github/workflows/full-backend-from-comment.yml) dispatches the full suite on the PR merge ref.
@@ -245,6 +247,9 @@ see the community guide: [Community CONTRIBUTING.md](https://github.com/a11yhood
 
 When opening a pull request in this repository, complete the accessibility checklist
 in [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md).
+
+Accessibility expectations for UI changes (target standard, testing, and CI requirements)
+are described in [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## Partners and Funders
 

@@ -48,14 +48,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: |
-          npm ci
-          npm install --no-save @rollup/rollup-linux-x64-gnu @swc/core-linux-x64-gnu
+        run: npm ci
 
       - name: Validate Supabase URL/key pairing
         env:
@@ -109,7 +107,8 @@ jobs:
       - name: Build production bundle
         env:
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
-          VITE_DEV_MODE: ${{ secrets.VITE_DEV_MODE }}
+          # Never take this from a secret: the live site must not ship the dev sign-in.
+          VITE_DEV_MODE: "false"
           VITE_LOG_LEVEL: ${{ secrets.VITE_LOG_LEVEL }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}

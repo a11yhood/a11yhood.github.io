@@ -95,6 +95,7 @@ export const ProductListItem = memo(function ProductListItem({ product, ratings,
       aria-labelledby={`product-title-${product.id}`}
       tabIndex={0}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           onNavigate?.()

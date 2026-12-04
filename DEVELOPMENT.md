@@ -23,7 +23,9 @@ Backend and frontend should stay in sync on the collection schema. The current f
 
 ## Quick Start
 
-This project uses [pixi](https://pixi.prefix.dev) as its toolchain. It provides the pinned Node version and the project tasks (see `pixi.toml`), so you don't need a system Node install. Run everything through pixi:
+This project uses [pixi](https://pixi.prefix.dev) as its toolchain. It provides Node.js and the project tasks (see `pixi.toml`), so you don't need a system Node install. Run everything through pixi:
+
+The project uses Node.js 24. To change versions, update `pixi.toml`, `engines` in `package.json` and the workflows in `.github/workflows` together.
 
 ```bash
 pixi task list        # see all tasks
@@ -357,6 +359,10 @@ Check these resources:
 - [`env.example`](env.example) and [`env.example.test`](env.example.test) - Example environment variables (copy to `.env.local` / `.env.production.local`)
 - [`.github/workflows/`](.github/workflows/) - CI/CD configuration for reference
 
+## Old GitHub Pages address
+
+The site is hosted on Vercel at `a11yhood.org`. GitHub doesn't allow the `a11yhood.github.io` Pages site to be removed, so `pages-redirect/` holds a page that sends visitors to the same path on `a11yhood.org`. To publish it, run the **Publish GitHub Pages redirect** workflow from the Actions tab on `main`.
+
 ## Full Backend Validation in CI
 
 This repository uses a manual, maintainers-in-control flow for the full backend-capable test suite.
@@ -369,6 +375,10 @@ When opening or reviewing PRs, use the checklist in
 - Full backend tests require repository secrets and a trusted backend-test environment.
 - Fork pull requests do not receive repository secrets by default.
 - Running secret-backed tests automatically on untrusted fork code is unsafe.
+
+### Which PRs need the full suite
+
+A PR that changes only documentation passes `test-with-backend` without running tests, and needs no label. Documentation means top-level `.md` files, `LICENSE`, `.md` files directly in `.github/`, and the contents of `.github/ISSUE_TEMPLATE/`, `.github/agents/`, `.github/instructions/` and `.github/prompts/`. Every other change, including `public/`, dependencies, configuration and workflows, needs the suite.
 
 ### Internal PRs (same-repo branches)
 
@@ -390,7 +400,7 @@ The full backend workflow is defined in [`.github/workflows/backend-tests.yml`](
 GitHub repository settings:
 
 1. Actions workflow permissions: **Read and write** (required for workflow dispatch and PR comments).
-2. Branch protection should require the check emitted by [`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml).
+2. Branch protection should require the `test-with-backend` check from [`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml). A run started by the `/run-full-backend` comment or the *Run workflow* button reports against `main`, so it doesn't satisfy the PR's check.
 
 GitHub repository secrets (used by full backend suite):
 

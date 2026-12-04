@@ -1,7 +1,8 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { UserCircle, SignOut, ChartBar, Users, FileText, MagnifyingGlass } from '@phosphor-icons/react'
+import { UserCircle, SignOut, ChartBar, Users, FileText, MagnifyingGlass, Plus } from '@phosphor-icons/react'
 import { ProductSubmission, ProductSubmissionRef } from '@/components/ProductSubmission'
 import { RequestSourceDialog } from '@/components/RequestSourceDialog'
 import { UserData, UserAccount } from '@/lib/types'
@@ -37,14 +38,14 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
   user: UserData | null
   userAccount: UserAccount | null
   pendingRequestsCount: number
-  onLogin: () => void
+  onLogin: (returnToPath?: string) => void
   onLogout: () => void
   onProductCreated?: () => void
 }) {
   const { notify } = useNotifications()
   const navigate = useNavigate()
   const location = useLocation()
-  const devMode = import.meta.env.VITE_DEV_MODE === 'true'
+  const devMode = isDevModeEnabled()
   const canAccessAdmin = (userAccount?.role === 'admin' || userAccount?.role === 'moderator')
   const [requestSource, setRequestSource] = useState<{ domain: string; url?: string; message?: string } | null>(null)
   const productSubmissionRef = useRef<ProductSubmissionRef>(null)
@@ -97,32 +98,32 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
               to="/"
               className="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded flex items-center flex-shrink-0"
               aria-label="a11yhood home"
+              aria-current={location.pathname === '/' ? 'page' : undefined}
             >
               <img src={logoImage} alt="" aria-hidden="true" className="h-[18px] w-auto flex-shrink-0" />
             </Link>
             <Link
               to="/about"
+              aria-current={location.pathname.startsWith('/about') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/about') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <FileText size={18} />
-              {/* Below the sm breakpoint (phones, or desktop zoomed in) only the icon shows. The label
-                  stays in the accessibility tree (sr-only) so screen readers and voice control can
-                  still name the link; `hidden` removed it and left an unnamed link. See #73. */}
+              <FileText size={18} aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">About</span>
             </Link>
             <Link
               to="/blog"
+              aria-current={location.pathname.startsWith('/blog') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/blog') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <FontAwesomeIcon icon={faNewspaper} className="w-[18px] h-[18px]" />
+              <FontAwesomeIcon icon={faNewspaper} className="w-[18px] h-[18px]" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Blog</span>
             </Link>
           </div>
@@ -137,25 +138,26 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
             )}
             <Link
               to="/collections"
+              aria-current={location.pathname.startsWith('/collections') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/collections') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <FontAwesomeIcon icon={faLayerGroup} className="w-[18px] h-[18px]" />
+              <FontAwesomeIcon icon={faLayerGroup} className="w-[18px] h-[18px]" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Collections</span>
             </Link>
             <Link
               to="/products"
+              aria-current={location.pathname.startsWith('/products') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/products') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
-              aria-label="Products"
             >
-              <MagnifyingGlass size={18} />
+              <MagnifyingGlass size={18} aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Products</span>
             </Link>
             {user ? (
@@ -217,7 +219,7 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
                       // did not include the visible text. See #73.
                       aria-label={`${userAccount?.username || user.username}, user menu`}
                     >
-                      <UserCircle size={18} />
+                      <UserCircle size={18} aria-hidden="true" />
                       <span className="hidden sm:inline">{userAccount?.username || user.username}</span>
                     </Button>
                   </DropdownMenuTrigger>
@@ -269,10 +271,22 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
                 </DropdownMenu>
               </div>
             ) : (
-              <Button onClick={() => onLogin()} size="sm">
-                <UserCircle size={20} className="mr-2" />
-                Sign in
-              </Button>
+              <div className="flex items-center gap-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex items-center gap-2"
+                  onClick={() => onLogin(`${location.pathname}${location.search}`)}
+                  aria-label="Submit Product (sign in required)"
+                >
+                  <Plus size={16} />
+                  <span className="hidden sm:inline">Submit Product</span>
+                </Button>
+                <Button onClick={() => onLogin()} size="sm">
+                  <UserCircle size={20} className="mr-2" />
+                  Sign in
+                </Button>
+              </div>
             )}
           </div>
         </div>

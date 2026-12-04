@@ -139,6 +139,7 @@ export const ProductCard = memo(function ProductCard({ product, ratings, collect
       aria-labelledby={`product-title-${product.id}`}
       tabIndex={0}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
           activate?.()
