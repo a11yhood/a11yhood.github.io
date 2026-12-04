@@ -16,6 +16,7 @@ import { ProductEditDialog } from './ProductEditDialog'
 import { AddToCollectionDialog } from './AddToCollectionDialog'
 import { CreateCollectionDialog } from './CreateCollectionDialog'
 import { ProductEditors } from './ProductEditors'
+import { BanAppeal } from './BanAppeal'
 import { CollapsibleCard } from './CollapsibleCard'
 import { Product, ProductUpdate, Rating, Discussion, UserData, Collection, CollectionCreateInput, UserAccount, AddToCollectionTargets } from '@/lib/types'
 import { APIService, resolveApiImageUrl } from '@/lib/api'
@@ -384,13 +385,24 @@ export function ProductDetail({
             <div className="flex gap-2">
               <Prohibit size={20} className="text-destructive mt-0.5" />
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-destructive">This product is banned from updates</p>
+                <p className="text-sm font-semibold text-destructive">This product is banned</p>
                 <p className="text-sm text-muted-foreground">
                   {product.bannedReason ? product.bannedReason : 'No reason provided.'}
                   {product.bannedAt && (
                     <span className="ml-2">(since {new Date(product.bannedAt).toLocaleDateString()})</span>
                   )}
                 </p>
+                <p className="text-sm text-muted-foreground">
+                  Banned products are hidden from search and lists and can't be edited.
+                </p>
+                <div className="pt-1">
+                  <BanAppeal
+                    product={product}
+                    user={user}
+                    userAccount={userAccount}
+                    onRequireLogin={onRequireLogin ? handleRequireLogin : undefined}
+                  />
+                </div>
               </div>
             </div>
             {canModerate && onToggleBan && (

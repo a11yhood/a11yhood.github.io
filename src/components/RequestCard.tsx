@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Package, CheckCircle, XCircle, Clock, User as UserIcon, Trash } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
 import { Product, UserAccount, UserRequest } from '@/lib/types'
+import { getRequestTypeLabel, isProductRequest } from '@/lib/requestTypes'
 
 export type RequestCardProps = {
   request: UserRequest
@@ -104,15 +105,7 @@ export function RequestCard({
     <Card key={request.id}>
       <CardHeader>
         <CardTitle as="h3" className="text-base">
-          {request.type === 'moderator'
-            ? 'Moderator Request'
-            : request.type === 'admin'
-              ? 'Admin Request'
-              : request.type === 'collection-ownership'
-              ? 'Collection Editor Request'
-              : request.type === 'source-domain'
-                ? 'Source Domain Request'
-                : 'Product Editor Request'}
+          {getRequestTypeLabel(request.type)}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -139,15 +132,7 @@ export function RequestCard({
                   )
                 })()}
                 <p className="text-sm text-muted-foreground">
-                  {request.type === 'moderator'
-                    ? 'Moderator Request'
-                    : request.type === 'admin'
-                      ? 'Admin Request'
-                      : request.type === 'collection-ownership'
-                      ? 'Collection Editor Request'
-                      : request.type === 'source-domain'
-                        ? 'Source Domain Request'
-                        : 'Product Editor Request'}
+                  {getRequestTypeLabel(request.type)}
                 </p>
                 <p className="text-xs text-muted-foreground font-mono">ID: {request.id}</p>
                 {renderUserIdLine(request.userId, userLookup)}
@@ -173,7 +158,7 @@ export function RequestCard({
             </div>
           </div>
 
-          {request.type === 'product-ownership' && request.productId && (
+          {isProductRequest(request) && (request.productId || productMissing) && (
             productLoading ? (
               <div className="flex items-center gap-2 bg-muted p-3 rounded">
                 <Package size={18} className="text-muted-foreground" />
@@ -187,7 +172,9 @@ export function RequestCard({
                 <XCircle size={18} className="text-destructive" />
                 <div>
                   <p className="text-sm font-medium text-destructive">Product Not Found</p>
-                  <p className="text-xs text-muted-foreground">Product ID: {request.productId}</p>
+                  {request.productId && (
+                    <p className="text-xs text-muted-foreground">Product ID: {request.productId}</p>
+                  )}
                   <p className="text-xs text-muted-foreground">This product may have been deleted</p>
                 </div>
               </div>
@@ -197,6 +184,15 @@ export function RequestCard({
                 <div className="space-y-1">
                   <p className="text-sm font-medium">{product.name}</p>
                   <p className="text-xs text-muted-foreground font-mono">ID: {product.id}</p>
+                  {request.type === 'ban-appeal' && (
+                    product.banned ? (
+                      <p className="text-xs text-muted-foreground">
+                        Ban reason: {product.bannedReason || 'No reason provided.'}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">This product is no longer banned.</p>
+                    )
+                  )}
                   {hasEditors ? (
                     <p className="text-xs text-muted-foreground">
                       Editors: {product.editorIds!.map((editorId) => {
@@ -236,7 +232,9 @@ export function RequestCard({
 
           {(request.message || request.reason) && (
             <div>
-              <p className="text-sm font-medium mb-1">Message from user:</p>
+              <p className="text-sm font-medium mb-1">
+                {request.type === 'ban-appeal' ? 'Appeal from user:' : 'Message from user:'}
+              </p>
               <p className="text-sm text-muted-foreground bg-muted p-3 rounded whitespace-pre-wrap">
                 {request.message || request.reason}
               </p>
@@ -250,8 +248,8 @@ export function RequestCard({
               </p>
               {request.reviewerNote && (
                 <div>
-                  <p className="text-sm font-medium mb-1">Your response:</p>
-                  <p className="text-sm text-muted-foreground bg-muted p-3 rounded">
+                  <p className="text-sm font-medium mb-1">Reviewer's note:</p>
+                  <p className="text-sm text-muted-foreground bg-muted p-3 rounded whitespace-pre-wrap">
                     {request.reviewerNote}
                   </p>
                 </div>

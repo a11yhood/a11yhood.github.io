@@ -256,7 +256,7 @@ export type UserRequest = {
   userId: string
   userName: string
   userAvatarUrl?: string
-  type: 'moderator' | 'admin' | 'product-ownership' | 'collection-ownership' | 'source-domain'
+  type: 'moderator' | 'admin' | 'product-ownership' | 'collection-ownership' | 'source-domain' | 'ban-appeal'
   message?: string
   reason?: string
   status: 'pending' | 'approved' | 'rejected'

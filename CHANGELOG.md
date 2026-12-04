@@ -9,6 +9,15 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Added
+
+- Anyone signed in can appeal a product ban from the banned product's page (#509). Moderators and admins review appeals in the user requests panel, which shows the product, its ban reason and the appeal; approving an appeal unbans the product. Your appeals and their outcome appear on your requests page and on the product page. Needs a backend with ban appeals (a11yhood/backend `ban-appeal` requests).
+- Reviewers can add an optional note when approving or rejecting a request; the requester sees it with the request.
+
+### Changed
+
+- The banned-product notice now says the product is banned, not "banned from updates", and explains that banned products are hidden from search and can't be edited.
+
 ## [0.6.8] - 2026-12-04
 
 ### Fixed
