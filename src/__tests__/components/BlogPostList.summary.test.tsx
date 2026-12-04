@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { BlogPostList } from '@/components/BlogPostList'
 import type { BlogPost } from '@/lib/types'
 
@@ -19,7 +20,7 @@ describe('BlogPostList summary fallback', () => {
       published: true,
     }
 
-    render(<BlogPostList posts={[post]} />)
+    render(<MemoryRouter><BlogPostList posts={[post]} /></MemoryRouter>)
 
     const summary = screen.getByText(/Grassroots Open Assistive Tech/)
     expect(summary.tagName).toBe('P')
@@ -45,7 +46,7 @@ describe('BlogPostList summary fallback', () => {
       published: true,
     }
 
-    render(<BlogPostList posts={[post]} />)
+    render(<MemoryRouter><BlogPostList posts={[post]} /></MemoryRouter>)
 
     const summary = screen.getByText('Read bold docs & more.')
     expect(summary.tagName).toBe('P')
@@ -67,7 +68,7 @@ describe('BlogPostList summary fallback', () => {
       published: true,
     }
 
-    render(<BlogPostList posts={[post]} />)
+    render(<MemoryRouter><BlogPostList posts={[post]} /></MemoryRouter>)
 
     expect(screen.getByText('A readable post body.')).toBeInTheDocument()
     expect(screen.queryByText('https://example.com/banner.png')).not.toBeInTheDocument()
@@ -89,7 +90,7 @@ describe('BlogPostList summary fallback', () => {
       published: true,
     }
 
-    render(<BlogPostList posts={[post]} />)
+    render(<MemoryRouter><BlogPostList posts={[post]} /></MemoryRouter>)
 
     const summary = screen.getByText(
       (_content, element) =>
