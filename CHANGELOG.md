@@ -9,6 +9,16 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-04
+
+### Fixed
+
+- Blog post titles on `/blog` are now real links, so keyboard and screen-reader users can open posts; titles in the blog manager table link to the post too.
+- Pressing Enter or Space on a button or link inside a product card or list item no longer navigates to the product page instead.
+- The About, Blog, Collections and Products header links keep their accessible names on narrow screens and at 400% zoom, and mark the current page with `aria-current`.
+- Notification live regions are now always present on the page, so screen readers announce the first alert or status message.
+- Saving a collection change on a product page is no longer overwritten by a slower, older collections request.
+
 ## [0.6.7] - 2026-12-03
 
 ### Changed
