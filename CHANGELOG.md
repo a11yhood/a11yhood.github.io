@@ -9,6 +9,11 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Fixed
+
+- Header: the signed-in user menu button shows the username but was named "User menu", so a voice control user saying "click <username>" got no match (WCAG 2.5.3 Label in Name). Its name now starts with the username ("alice, user menu"). See #73.
+- Tests: regression tests check the header links' accessible names with Tailwind's `hidden` and `sr-only` CSS applied (jsdom does not load Tailwind), so a label hidden with `hidden` again would fail.
+
 ## [0.6.8] - 2026-12-04
 
 ### Fixed
