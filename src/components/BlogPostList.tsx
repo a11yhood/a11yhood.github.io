@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { BlogPost } from '@/lib/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -58,6 +59,7 @@ export function BlogPostList({ posts, isLoading = false, onSelectPost, showReadM
                 onSelectPost={onSelectPost}
                 showReadMore={showReadMore}
                 featured
+                headingLevel="h3"
               />
             ))}
           </div>
@@ -77,6 +79,7 @@ export function BlogPostList({ posts, isLoading = false, onSelectPost, showReadM
                 post={post}
                 onSelectPost={onSelectPost}
                 showReadMore={showReadMore}
+                headingLevel={featuredPosts.length > 0 ? 'h3' : 'h2'}
               />
             ))}
           </div>
@@ -91,6 +94,7 @@ type BlogPostCardProps = {
   onSelectPost?: (post: BlogPost) => void
   showReadMore?: boolean
   featured?: boolean
+  headingLevel?: 'h2' | 'h3'
 }
 
 /**
@@ -102,6 +106,7 @@ function BlogPostCard({
   onSelectPost,
   showReadMore = true,
   featured = false,
+  headingLevel = 'h2',
 }: BlogPostCardProps) {
   const displayDate = post.publishDate 
     ? new Date(post.publishDate)
@@ -130,10 +135,13 @@ function BlogPostCard({
 
   return (
     <Card
-      className={`overflow-hidden transition-all hover:shadow-lg cursor-pointer w-full ${
+      className={`overflow-hidden transition-all hover:shadow-lg cursor-pointer w-full focus-within:ring-2 focus-within:ring-ring ${
         featured ? 'border-primary/20' : ''
       }`}
-      onClick={() => onSelectPost && onSelectPost(post)}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('button, a')) return
+        onSelectPost?.(post)
+      }}
     >
       {post.headerImage && (
         <div className="relative w-full h-48 overflow-hidden bg-muted">
@@ -151,13 +159,20 @@ function BlogPostCard({
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1">
-            <CardTitle as="h2" className="text-xl leading-tight">{post.title}</CardTitle>
+            <CardTitle as={headingLevel} className="text-xl leading-tight">
+              <Link
+                to={`/blog/${post.slug}`}
+                className="hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+              >
+                {post.title}
+              </Link>
+            </CardTitle>
             <CardDescription className="mt-1">
               By {authorsText} • {publishDate}
             </CardDescription>
           </div>
           {post.featured && (
-            <Star className="w-5 h-5 fill-yellow-400 text-yellow-400 flex-shrink-0" />
+            <Star className="w-5 h-5 fill-yellow-400 text-yellow-400 flex-shrink-0" aria-hidden="true" />
           )}
         </div>
       </CardHeader>

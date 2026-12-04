@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { BlogPost } from '@/lib/types'
 import { APIService } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -169,7 +169,13 @@ export function BlogManager({ onCreateNew, onEditPost, userAccount, onPostsUpdat
                     {/* Title */}
                     <TableCell>
                       <div>
-                        <p className="font-medium">{post.title}</p>
+                        <Link
+                          to={`/blog/${post.slug}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                        >
+                          {post.title}
+                        </Link>
                         <p className="text-xs text-muted-foreground">{post.slug}</p>
                       </div>
                     </TableCell>
