@@ -139,7 +139,7 @@ function BlogPostCard({
         featured ? 'border-primary/20' : ''
       }`}
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest('button, a')) return
+        if ((e.target as Element).closest('button, a')) return
         onSelectPost?.(post)
       }}
     >

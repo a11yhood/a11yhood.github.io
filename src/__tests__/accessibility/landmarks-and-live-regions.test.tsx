@@ -184,7 +184,7 @@ describe('Empty State Status Announcements', () => {
     
     await waitFor(() => {
       const main = screen.getByRole('main')
-      const status = main.querySelector('[role="status"]')
+      const status = main.querySelector('[role="status"][aria-atomic="true"]')
       expect(status).toBeInTheDocument()
     })
   })
