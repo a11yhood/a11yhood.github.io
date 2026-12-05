@@ -39,3 +39,12 @@ describe('DiscussionSection (F-12)', () => {
     expect(box).toHaveValue('hello there')
   })
 })
+
+describe('AppFooter (F-32a)', () => {
+  it('lets the link row wrap for 400% zoom', async () => {
+    const { AppFooter } = await import('@/components/AppFooter')
+    render(<AppFooter />)
+    const row = screen.getByRole('navigation', { name: 'Footer links' }).firstElementChild
+    expect(row?.className).toContain('flex-wrap')
+  })
+})
