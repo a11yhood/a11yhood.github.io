@@ -1147,7 +1147,6 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
                     console.error('[ScraperManager] API deleteProductsBySource FAILED, falling back to filter-based bulk delete')
                     console.error('Error details:', apiError)
                     console.error('Error message:', apiError instanceof Error ? apiError.message : String(apiError))
-                    console.error('Full error object:', JSON.stringify(apiError, null, 2))
 
                     // Use the new filter-based bulk delete: pass source filter directly to backend
                     // The backend will find and delete all products matching this source without needing IDs
