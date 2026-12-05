@@ -56,6 +56,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
   const [lastScrape, _setLastScrape] = useState<number | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [editForm, setEditForm] = useState<Partial<Product>>({})
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
   const [deleteSourceDialog, setDeleteSourceDialog] = useState(false)
   const [sourceToDelete, setSourceToDelete] = useState<string | null>(null)
   const [debugInfo, setDebugInfo] = useState<ScraperDebugInfo[]>([])
@@ -345,25 +346,37 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
    * Handle product edit save
    * Updates product and tracks who made the edit with timestamp
    */
-  const handleSaveEdit = () => {
-    if (!editingProduct) return
-    
-    // Update the product with admin metadata
-    const updatedProducts = products.map(p => 
-      p.id === editingProduct.id 
-        ? { 
-            ...p, 
-            ...editForm,
-            lastEditedAt: Date.now(), // Track when edit occurred
-            lastEditedBy: 'admin', // Track that admin made the edit
-          }
-        : p
-    )
-    
-    onProductsUpdate(updatedProducts)
-    setEditingProduct(null)
-    setEditForm({})
-    notify.success('Product updated successfully')
+  const handleSaveEdit = async () => {
+    if (!editingProduct || isSavingEdit) return
+
+    setIsSavingEdit(true)
+    try {
+      // Persist first; only update local state and close once the backend accepted the edit.
+      const saved = await APIService.updateProduct(editingProduct.id, editForm)
+
+      const updatedProducts = products.map(p =>
+        p.id === editingProduct.id
+          ? {
+              ...p,
+              ...editForm,
+              ...(saved ?? {}),
+              lastEditedAt: Date.now(), // Track when edit occurred
+              lastEditedBy: 'admin', // Track that admin made the edit
+            }
+          : p
+      )
+
+      onProductsUpdate(updatedProducts)
+      setEditingProduct(null)
+      setEditForm({})
+      notify.success('Product updated successfully')
+    } catch (error) {
+      console.error('[ScraperManager.handleSaveEdit] Failed to update product:', error)
+      const errorMessage = error instanceof Error ? error.message : String(error)
+      notify.error(`Failed to update product: ${errorMessage}`)
+    } finally {
+      setIsSavingEdit(false)
+    }
   }
 
   const handleDeleteProduct = async (productId: string) => {
@@ -1248,11 +1261,11 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingProduct(null)}>
+            <Button variant="outline" onClick={() => setEditingProduct(null)} disabled={isSavingEdit}>
               Cancel
             </Button>
-            <Button onClick={handleSaveEdit}>
-              Save Changes
+            <Button onClick={handleSaveEdit} disabled={isSavingEdit}>
+              {isSavingEdit ? 'Saving…' : 'Save Changes'}
             </Button>
           </DialogFooter>
         </DialogContent>
