@@ -62,7 +62,8 @@ describe('ScraperManager edit save (F-9)', () => {
     const onProductsUpdate = vi.fn()
     await open(onProductsUpdate)
     await waitFor(() => expect(onProductsUpdate).toHaveBeenCalled())
-    expect(update).toHaveBeenCalledWith('p1', expect.objectContaining({ name: 'Renamed' }))
+    // The third argument is the acting editor (currentUserId).
+    expect(update).toHaveBeenCalledWith('p1', expect.objectContaining({ name: 'Renamed' }), 'u1')
     expect(onProductsUpdate.mock.calls[0][0][0].name).toBe('Renamed')
   })
 
