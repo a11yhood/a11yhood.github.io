@@ -119,6 +119,12 @@ export function getAuthTokenGetter(): (() => Promise<string | null>) | null {
   return getAuthToken
 }
 
+/** Body for reviewing a request; a blank reviewer note is left out. */
+function reviewBody(status: 'approved' | 'rejected', note?: string): { status: string; reviewerNote?: string } {
+  const reviewerNote = note?.trim()
+  return reviewerNote ? { status, reviewerNote } : { status }
+}
+
 /**
  * Convert snake_case API responses to camelCase for frontend consumption.
  * Recursively handles nested objects and arrays.
@@ -2148,17 +2154,17 @@ export class APIService {
     })
   }
 
-  static async approveRequest(requestId: string, _reviewerId: string, _note?: string): Promise<UserRequest | null> {
+  static async approveRequest(requestId: string, _reviewerId: string, note?: string): Promise<UserRequest | null> {
     return request<UserRequest | null>(`/requests/${requestId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status: 'approved' }),
+      body: JSON.stringify(reviewBody('approved', note)),
     })
   }
 
-  static async rejectRequest(requestId: string, _reviewerId: string, _note?: string): Promise<UserRequest | null> {
+  static async rejectRequest(requestId: string, _reviewerId: string, note?: string): Promise<UserRequest | null> {
     return request<UserRequest | null>(`/requests/${requestId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ status: 'rejected' }),
+      body: JSON.stringify(reviewBody('rejected', note)),
     })
   }
 

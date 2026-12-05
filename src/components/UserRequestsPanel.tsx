@@ -103,6 +103,7 @@ export function UserRequestsPanel({ user, userAccount, onNavigateToProduct: _onN
   }
 
   const productEditorRequests = requests.filter(r => r.type === 'product-ownership')
+  const banAppeals = requests.filter(r => r.type === 'ban-appeal')
   const roleRequests = requests.filter(r => r.type === 'moderator' || r.type === 'admin')
 
   const hasPendingModeratorRequest = roleRequests.some(
@@ -159,6 +160,39 @@ export function UserRequestsPanel({ user, userAccount, onNavigateToProduct: _onN
           )}
         </CardContent>
       </Card>
+
+      {banAppeals.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Ban appeals</CardTitle>
+            <CardDescription>
+              Track your appeals of banned products. To appeal a ban, use the Appeal this ban button on the product's page.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {banAppeals.map((request) => (
+                <RequestCard
+                  key={request.id}
+                  request={request}
+                  userLookup={{
+                    [user.id]: {
+                      name: user.username,
+                      username: user.username,
+                      role: userAccount?.role || 'user',
+                    },
+                  }}
+                  showActions={false}
+                  onWithdraw={(req) => {
+                    setWithdrawingRequestId(req.id)
+                    setShowWithdrawDialog(true)
+                  }}
+                />
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
