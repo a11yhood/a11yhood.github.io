@@ -845,7 +845,7 @@ export function CollectionDetail({
             )}
 
             {collaboratorError && (
-              <p id="collaborator-error" className="mt-2 text-sm text-destructive" role="status">
+              <p id="collaborator-error" className="mt-2 text-sm text-destructive" role="alert">
                 {collaboratorError}
               </p>
             )}

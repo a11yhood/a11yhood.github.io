@@ -22,22 +22,27 @@ export function PublicProfile({ username }: { username: string }) {
   }
 
   useEffect(() => {
+    // Ignore results from a previous username if the user navigates between profiles mid-load.
+    let cancelled = false
     const load = async () => {
       setLoading(true)
       setError(null)
       try {
         const acct = await APIService.getUserByUsername(username)
+        if (cancelled) return
         if (acct) {
           setAccount(acct)
           const effectiveUsername = acct.username ?? username
           const statsUserRef = acct.id || effectiveUsername
           const s = await fetchUserStats(statsUserRef)
+          if (cancelled) return
           setStats(s)
 
           // Load products the user can edit (owner or editor) from the
           // relationship-backed endpoint.
           try {
             const ownedProducts = await APIService.getOwnedProducts(effectiveUsername)
+            if (cancelled) return
             setManagedProducts(ownedProducts)
             if (import.meta.env.DEV && (s.productsSubmitted || 0) < ownedProducts.length) {
               console.warn('[PublicProfile] Backend stats mismatch for productsSubmitted', {
@@ -53,6 +58,7 @@ export function PublicProfile({ username }: { username: string }) {
           // Load collections where the user is owner or editor.
           try {
             const collections = await APIService.getUserPublicCollections(effectiveUsername)
+            if (cancelled) return
             setUserCollections(collections)
             if (import.meta.env.DEV) {
               const statsCollectionsTotal =
@@ -73,6 +79,7 @@ export function PublicProfile({ username }: { username: string }) {
           // Load published blog posts by this user
           try {
             const allPosts = await APIService.getAllBlogPosts(false)
+            if (cancelled) return
             const userPosts = allPosts.filter(p => 
               p.authorId === acct.id || 
               (p.authorIds && p.authorIds.includes(acct.id))
@@ -85,16 +92,24 @@ export function PublicProfile({ username }: { username: string }) {
           setError('User not found')
         }
       } catch {
-        setError('Could not load user profile')
+        if (!cancelled) setError('Could not load user profile')
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
     load()
+    return () => {
+      cancelled = true
+    }
   }, [username])
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">Loading profile...</p>
+    return (
+      <div role="status">
+        <h1 className="sr-only">Loading profile</h1>
+        <p className="text-sm text-muted-foreground">Loading profile...</p>
+      </div>
+    )
   }
   if (error || !account) {
     return <h1 className="text-lg font-semibold text-destructive">{error || 'User not found'}</h1>
