@@ -41,41 +41,62 @@ export function CollectionDetailPage({
         (state.collectionSnapshot.slug === collectionSlug || state.collectionSnapshot.id === collectionSlug)
         ? state.collectionSnapshot
         : null
-    const [externalCollection, setExternalCollection] = useState<Collection | null>(null)
+    // The fetched collection is keyed by the slug it was fetched for, so navigating between
+    // /collections/:slug routes never shows the previous route's collection.
+    const [external, setExternal] = useState<{ slug: string; collection: Collection | null } | null>(null)
+    const externalCollection = external && external.slug === collectionSlug ? external.collection : null
+    const setExternalCollection = (next: Collection | null) =>
+        setExternal({ slug: collectionSlug ?? '', collection: next })
+    const needsFetch = !collection && !snapshotCollection && !!collectionSlug
+    const isLoadingExternal = needsFetch && external?.slug !== collectionSlug
 
     // Explicit refresh for post-mutation actions.
     const refetchExternalCollection = async () => {
         if (collectionSlug) {
             try {
                 const fetched = await APIService.getCollection(collectionSlug)
-                setExternalCollection(fetched)
+                setExternal({ slug: collectionSlug, collection: fetched })
             } catch (e) {
                 console.error('Failed to refetch collection:', e)
                 // Clear so the App-state collection wins rather than showing stale data.
-                setExternalCollection(null)
+                setExternal({ slug: collectionSlug, collection: null })
             }
         }
     }
 
     useEffect(() => {
+        // Ignore a response that arrives after the route changed or the page unmounted.
+        let cancelled = false
         const load = async () => {
             // Avoid extra backend call when we already have collection data from
             // list state or route-state snapshot.
             if (!collection && !snapshotCollection && collectionSlug) {
                 try {
                     const fetched = await APIService.getCollection(collectionSlug)
-                    setExternalCollection(fetched)
+                    if (!cancelled) setExternal({ slug: collectionSlug, collection: fetched })
                 } catch (error) {
                     console.warn('[CollectionDetailPage] Failed to load collection:', collectionSlug, error)
-                    setExternalCollection(null)
+                    if (!cancelled) setExternal({ slug: collectionSlug, collection: null })
                 }
             }
         }
         load()
+        return () => {
+            cancelled = true
+        }
     }, [collection, snapshotCollection, collectionSlug])
 
     const effectiveCollection = externalCollection || collection || snapshotCollection || null
     const effectiveCurrentUserId = userAccount?.id || user?.id
+
+    if (!effectiveCollection && isLoadingExternal) {
+        return (
+            <div className="text-center py-12" role="status">
+                <h1 className="sr-only">Loading collection</h1>
+                <p className="text-muted-foreground">Loading collection...</p>
+            </div>
+        )
+    }
 
     if (!effectiveCollection) {
         return (
