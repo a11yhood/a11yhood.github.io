@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ProductDetail } from '@/components/ProductDetail'
@@ -42,8 +42,14 @@ describe('ProductDetail rating section', () => {
     expect(screen.getByRole('heading', { name: 'Rating' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your Rating' })).not.toBeInTheDocument()
 
-    const loginCtas = screen.getAllByRole('button', { name: 'Sign in to rate this product' })
-    expect(loginCtas.length).toBeGreaterThan(0)
+    // One control, named starting with its visible text so speech input
+    // ("Click Rate this product") can reach it (WCAG 2.5.3, issue #73).
+    const loginCtas = screen.getAllByRole('button', { name: /^Rate this product/ })
+    expect(loginCtas).toHaveLength(1)
+    expect(loginCtas[0]).toHaveAccessibleName('Rate this product (sign in required)')
+    // No radios or other interactive roles nested inside the button.
+    expect(within(loginCtas[0]).queryAllByRole('radio')).toHaveLength(0)
+    expect(within(loginCtas[0]).queryAllByRole('radiogroup')).toHaveLength(0)
 
     fireEvent.click(loginCtas[0])
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to add tag' }))
