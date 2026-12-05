@@ -48,3 +48,26 @@ describe('AppFooter (F-32a)', () => {
     expect(row?.className).toContain('flex-wrap')
   })
 })
+
+describe('ProductSubmission (F-11)', () => {
+  const submitUser = { id: 'u1', username: 'alex' }
+  const fillAndSubmit = async (onSubmit: () => Promise<void>) => {
+    const { ProductSubmission } = await import('@/components/ProductSubmission')
+    const { MemoryRouter } = await import('react-router-dom')
+    const u = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <ProductSubmission user={submitUser} onSubmit={onSubmit} />
+      </MemoryRouter>,
+    )
+    await u.click(screen.getByRole('button', { name: /submit product/i }))
+    return u
+  }
+
+  it('does not render the URL-checking spinner twice', async () => {
+    await fillAndSubmit(async () => {})
+    fireEvent.change(screen.getByLabelText('Product URL'), { target: { value: 'https://github.com/test/repo' } })
+    fireEvent.click(screen.getByRole('button', { name: /Check/i }))
+    expect(screen.getAllByText(/Checking/i).length).toBe(1)
+  })
+})

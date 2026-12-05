@@ -206,6 +206,8 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
                     } else {
                       notify.error(errorMessage || 'Failed to submit product')
                     }
+                    // Already reported above; rethrow so the dialog stays open with the user's input.
+                    throw error
                   }
                 }} />
                 <DropdownMenu>
