@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { AdminUsersStats } from '@/components/AdminUsersStats'
@@ -12,7 +12,12 @@ const notify = {
 }
 
 vi.mock('@/contexts/NotificationContext', () => ({
-  useNotifications: () => ({ notify }),
+  useNotifications: () => ({
+    notify,
+    notifications: [],
+    dismiss: vi.fn(),
+    dismissModal: vi.fn(),
+  }),
 }))
 
 describe('AdminUsersStats', () => {
@@ -113,5 +118,72 @@ describe('AdminUsersStats', () => {
     await screen.findByText(/loaded stats for 1 of 1 users/i)
 
     expect(getUserStatsSpy).not.toHaveBeenCalled()
+  })
+
+  it('asks for confirmation before changing a role', async () => {
+    render(
+      <MemoryRouter>
+        <AdminUsersStats currentUserRole="admin" />
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('heading', { name: /users & statistics/i })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Role for alice' }), {
+      target: { value: 'moderator' },
+    })
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('alice')
+    expect(dialog).toHaveTextContent('user')
+    expect(dialog).toHaveTextContent('moderator')
+    expect(APIService.setUserRole).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change role' }))
+
+    await waitFor(() => {
+      expect(APIService.setUserRole).toHaveBeenCalledWith('alice', 'moderator')
+    })
+  })
+
+  it('restores the previous role when the role change is cancelled', async () => {
+    render(
+      <MemoryRouter>
+        <AdminUsersStats currentUserRole="admin" />
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('heading', { name: /users & statistics/i })
+    const select = screen.getByRole('combobox', { name: 'Role for alice' })
+    fireEvent.change(select, { target: { value: 'moderator' } })
+
+    await screen.findByRole('alertdialog')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    expect(select).toHaveValue('user')
+    expect(APIService.setUserRole).not.toHaveBeenCalled()
+  })
+
+  it('restores the previous role when the dialog is dismissed with Escape', async () => {
+    render(
+      <MemoryRouter>
+        <AdminUsersStats currentUserRole="admin" />
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('heading', { name: /users & statistics/i })
+    const select = screen.getByRole('combobox', { name: 'Role for alice' })
+    fireEvent.change(select, { target: { value: 'admin' } })
+
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    expect(select).toHaveValue('user')
+    expect(APIService.setUserRole).not.toHaveBeenCalled()
   })
 })

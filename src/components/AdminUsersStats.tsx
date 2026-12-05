@@ -15,6 +15,16 @@ import { CollapsibleCard } from '@/components/CollapsibleCard'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { UserAccount } from '@/lib/types'
 import { APIService } from '@/lib/api'
@@ -107,6 +117,12 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
   const [loadingUsers, setLoadingUsers] = useState(true)
   const [sortBy, setSortBy] = useState<'contributions' | 'recent' | 'joined'>('contributions')
   const canManageRoles = currentUserRole === 'admin'
+  // Role change awaiting confirmation. The select stays bound to user.role,
+  // so cancelling leaves the previous value in place.
+  const [pendingRoleChange, setPendingRoleChange] = useState<{
+    user: UserWithStats
+    newRole: 'user' | 'moderator' | 'admin'
+  } | null>(null)
 
   const loadUsers = useCallback(async () => {
     setLoadingUsers(true)
@@ -425,10 +441,10 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
                             aria-label={`Role for ${user.username || user.id}`}
                             value={user.role || 'user'}
                             onChange={(event) =>
-                              handleRoleChange(
-                                user.username || user.id,
-                                event.target.value as 'user' | 'moderator' | 'admin'
-                              )
+                              setPendingRoleChange({
+                                user,
+                                newRole: event.target.value as 'user' | 'moderator' | 'admin',
+                              })
                             }
                           >
                             <option value="user">User</option>
@@ -479,6 +495,42 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
           )}
         </div>
       </CollapsibleCard>
+
+      {/* Confirmation for role changes. Radix returns focus to the select on close. */}
+      <AlertDialog
+        open={pendingRoleChange !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRoleChange(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Change user role?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingRoleChange && (
+                <>
+                  Change the role of {pendingRoleChange.user.username || pendingRoleChange.user.id} from{' '}
+                  <strong className="capitalize">{pendingRoleChange.user.role || 'user'}</strong> to{' '}
+                  <strong className="capitalize">{pendingRoleChange.newRole}</strong>.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingRoleChange) return
+                const { user, newRole } = pendingRoleChange
+                setPendingRoleChange(null)
+                void handleRoleChange(user.username || user.id, newRole)
+              }}
+            >
+              Change role
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
