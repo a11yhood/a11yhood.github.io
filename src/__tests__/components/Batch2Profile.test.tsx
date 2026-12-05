@@ -77,3 +77,25 @@ describe('ScraperManager edit save (F-9)', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Renamed')
   })
 })
+
+describe('ScraperManager User-Submitted bulk delete (F-30)', () => {
+  const mk = (id: string, source: string, createdBy: string): Product =>
+    ({ id, name: id, source, description: '', tags: [], createdAt: 1, banned: false, createdBy } as Product)
+
+  it('deletes only products shown as User-Submitted, never other sources', async () => {
+    vi.spyOn(APIService, 'getProductSources').mockResolvedValue([])
+    vi.spyOn(APIService, 'getProductCountBySource').mockResolvedValue(0)
+    const del = vi.spyOn(APIService, 'deleteProduct').mockResolvedValue(undefined)
+    const onProductsUpdate = vi.fn()
+    const products = [mk('mine', 'User-Submitted', 'u2'), mk('gh', 'GitHub', 'u2'), mk('sys', 'Thingiverse', 'system')]
+
+    render(<ScraperManager products={products} onProductsUpdate={onProductsUpdate} role="admin" currentUserId="u1" />)
+    const card = (await screen.findByText('1 product')).closest('div.flex') as HTMLElement
+    fireEvent.click(card.querySelector('button')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(onProductsUpdate).toHaveBeenCalled())
+    expect(del.mock.calls.map((c) => c[0])).toEqual(['mine'])
+    expect(onProductsUpdate.mock.calls[0][0].map((p: Product) => p.id)).toEqual(['gh', 'sys'])
+  })
+})

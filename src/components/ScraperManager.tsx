@@ -1107,18 +1107,28 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
                 
                 try {
                   if (sourceToDelete === 'User-Submitted') {
-                    const isSystemOwned = (product: { createdBy?: string; submittedBy?: string }) =>
-                      product.createdBy === 'system' || product.submittedBy === 'system'
+                    // Same predicate as the "User-Submitted" card count and table (`userProducts`),
+                    // so the dialog only ever deletes what the user was shown.
+                    const isUserSubmitted = (product: { source?: string }) =>
+                      (product.source || '') === 'User-Submitted'
 
-                    const productsToDelete = products.filter(p => !isSystemOwned(p))
-                    
-                    await Promise.all(
+                    const productsToDelete = products.filter(isUserSubmitted)
+
+                    const results = await Promise.allSettled(
                       productsToDelete.map(p => APIService.deleteProduct(p.id))
                     )
-                    
-                    const updatedProducts = products.filter(isSystemOwned)
-                    onProductsUpdate(updatedProducts)
-                    notify.success('Deleted products from selected source')
+                    const deletedIds = new Set(
+                      productsToDelete.filter((_, i) => results[i].status === 'fulfilled').map(p => p.id)
+                    )
+                    const failedCount = productsToDelete.length - deletedIds.size
+
+                    // Only drop what the backend actually deleted.
+                    onProductsUpdate(products.filter(p => !deletedIds.has(p.id)))
+                    if (failedCount > 0) {
+                      notify.error(`Deleted ${deletedIds.size} products; ${failedCount} could not be deleted`)
+                    } else {
+                      notify.success('Deleted products from selected source')
+                    }
                   } else {
                     const normalizeSource = (value: string) => value.replace(/^scraped-/, '').trim().toLowerCase()
                     const normalizedSourceToDelete = normalizeSource(sourceToDelete || '')
