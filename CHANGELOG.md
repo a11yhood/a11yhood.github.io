@@ -18,6 +18,13 @@ This file starts from the change below; prior history is not backfilled.
 
 - The banned-product notice now says the product is banned, not "banned from updates", and explains that banned products are hidden from search and can't be edited.
 
+### Fixed
+
+- Product page rating, signed out: the "Sign in to rate this product" button wrapped five star radio buttons, and a second button showed "Rate this product" but was named "Sign in to rate this product". Voice control offered the stars as targets that did nothing, and "click Rate this product" did not match (WCAG 4.1.2, 2.5.3). It is now one button named "Rate this product (sign in required)", with decorative stars. See #73.
+- Read-only star ratings are announced once as "Rated 3.5 out of 5 stars" (or "Not yet rated") instead of as five unchecked radio buttons, and the rating buttons say "Rate 1 star" rather than "Rate 1 stars".
+- Header: the signed-in user menu button shows the username but was named "User menu", so a voice control user saying "click <username>" got no match (WCAG 2.5.3 Label in Name). Its name now starts with the username ("alice, user menu"). See #73.
+- Tests: regression tests check the header links' accessible names with Tailwind's `hidden` and `sr-only` CSS applied (jsdom does not load Tailwind), so a label hidden with `hidden` again would fail.
+
 ## [0.6.8] - 2026-12-04
 
 ### Fixed
