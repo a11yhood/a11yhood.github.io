@@ -352,7 +352,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
     setIsSavingEdit(true)
     try {
       // Persist first; only update local state and close once the backend accepted the edit.
-      const saved = await APIService.updateProduct(editingProduct.id, editForm)
+      const saved = await APIService.updateProduct(editingProduct.id, editForm, currentUserId)
 
       const updatedProducts = products.map(p =>
         p.id === editingProduct.id
