@@ -23,7 +23,9 @@ export function stripMarkdown(value: string): string {
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s*[-*+]\s+/gm, '')
-    .replace(/(\*\*|__|\*|_)(\S(?:.*?\S)?)\1/g, '$2')
+    .replace(/(\*\*|\*)(\S(?:.*?\S)?)\1/g, '$2')
+    // Underscores inside a word (snake_case) are not emphasis delimiters.
+    .replace(/(?<![\p{L}\p{N}])(__|_)(\S(?:.*?\S)?)\1(?![\p{L}\p{N}])/gu, '$2')
     .replace(/`+/g, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')

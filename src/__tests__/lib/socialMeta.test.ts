@@ -15,6 +15,20 @@ describe('stripMarkdown', () => {
       'Heading screen-reader e-mail snake_case'
     )
   })
+
+  it('keeps underscores inside words instead of treating them as emphasis', () => {
+    expect(stripMarkdown('my_var_name and file_name_here')).toBe('my_var_name and file_name_here')
+  })
+
+  it('still strips underscore emphasis at word boundaries', () => {
+    expect(stripMarkdown('_italic_ and __bold__')).toBe('italic and bold')
+    expect(stripMarkdown('(_x_)')).toBe('(x)')
+  })
+
+  it('keeps underscores that touch a letter or digit on one side', () => {
+    expect(stripMarkdown('a_b_')).toBe('a_b_')
+    expect(stripMarkdown('_a_b')).toBe('_a_b')
+  })
 })
 
 describe('safeDecode', () => {
