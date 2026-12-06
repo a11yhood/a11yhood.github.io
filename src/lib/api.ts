@@ -7,7 +7,7 @@
  * 
  * Security: Never bypasses backend validation; all authorization enforced server-side.
  */
-import { UserAccount, UserActivity, Product, ProductUpdate, Rating, Discussion, ScrapingLog, BlogPost, Collection, CollectionCreateInput, UserRequest, SupportedSource, ScraperJob } from './types'
+import { UserAccount, UserActivity, Product, ProductUpdate, Rating, Discussion, ScrapingLog, BlogPost, Collection, CollectionCreateInput, UserRequest, SupportedSource, ScraperJob, TagSuggestion, TagSuggestionDecision, TagSuggestionReviewResult } from './types'
 import { logger } from './logger'
 import { ProductUrl, ProductUrlCreate, ProductUrlUpdate } from '../types/product-url'
 import { toIsoTimestamp } from './utils'
@@ -1697,6 +1697,25 @@ export class APIService {
 
   static async getProductOwners(productId: string): Promise<UserAccount[]> {
     return request<UserAccount[]>(`/products/${productId}/owners`)
+  }
+
+  // Suggested tags (#510)
+  static async getTagSuggestions(productId: string): Promise<TagSuggestion[]> {
+    const response = await request<{ productId: string; suggestions: TagSuggestion[] }>(
+      `/products/${encodeURIComponent(productId)}/tag-suggestions`
+    )
+    return response?.suggestions ?? []
+  }
+
+  static async reviewTagSuggestion(
+    productId: string,
+    tag: string,
+    decision: TagSuggestionDecision
+  ): Promise<TagSuggestionReviewResult> {
+    return request<TagSuggestionReviewResult>(`/products/${encodeURIComponent(productId)}/tag-suggestions/review`, {
+      method: 'POST',
+      body: JSON.stringify({ tag, decision }),
+    })
   }
 
   // Product URLs

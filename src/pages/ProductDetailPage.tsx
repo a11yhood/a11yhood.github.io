@@ -17,6 +17,7 @@ export function ProductDetailPage({
     onRate,
     onDiscuss,
     onAddTag,
+    onTagsChange,
     onAddToCollection,
     onRemoveFromCollection,
     onCreateCollection,
@@ -38,6 +39,7 @@ export function ProductDetailPage({
     onRate: (productId: string, rating: number) => void
     onDiscuss: (productId: string, content: string, parentId?: string) => void
     onAddTag: (productId: string, tag: string, productObj?: Product) => void
+    onTagsChange?: (productId: string, tags: string[]) => void
     onAddToCollection: (collectionSlug: string) => Promise<void>
     onRemoveFromCollection: (collectionSlug: string) => Promise<void>
     onCreateCollection: (data: CollectionCreateInput) => void
@@ -165,6 +167,11 @@ export function ProductDetailPage({
             onRate={(rating) => onRate(product.id, rating)}
             onDiscuss={(content, parentId) => onDiscuss(product.id, content, parentId)}
             onAddTag={(tag) => onAddTag(product.slug ?? product.id, tag, product)}
+            onTagsChange={(tags) => {
+                // The page may hold a fetched copy that isn't in App's products list.
+                setProduct((current) => (current && current.id === product.id ? { ...current, tags } : current))
+                onTagsChange?.(product.id, tags)
+            }}
             onAddToCollection={onAddToCollection}
             onRemoveFromCollection={onRemoveFromCollection}
             onCreateCollection={onCreateCollection}
@@ -193,6 +200,7 @@ export function ProductDetailPageWrapper({
     onRate,
     onDiscuss,
     onAddTag,
+    onTagsChange,
     onCollectionsChange,
     onCreateCollection,
     onDelete,
@@ -213,6 +221,7 @@ export function ProductDetailPageWrapper({
     onRate: (productId: string, rating: number) => void
     onDiscuss: (productId: string, content: string, parentId?: string) => void
     onAddTag: (productId: string, tag: string, productObj?: Product) => void
+    onTagsChange?: (productId: string, tags: string[]) => void
     onCollectionsChange: (collections: Collection[] | ((current: Collection[]) => Collection[])) => void
     onCreateCollection: (data: CollectionCreateInput) => void
     onDelete: (productId: string) => void
@@ -384,6 +393,7 @@ export function ProductDetailPageWrapper({
             onRate={onRate}
             onDiscuss={onDiscuss}
             onAddTag={onAddTag}
+            onTagsChange={onTagsChange}
             onAddToCollection={handleAddToCollection}
             onRemoveFromCollection={handleRemoveFromCollection}
             onCreateCollection={onCreateCollection}

@@ -251,6 +251,26 @@ export type CollectionCreateInput = {
   username: string
 }
 
+/** A tag suggested for a product from words in its name or description (#510). */
+export type TagSuggestion = {
+  tag: string
+  /** Where the words were found. */
+  field: 'name' | 'description'
+  /** The words that suggested the tag, lowercased. */
+  matchedText: string
+  method: string
+}
+
+export type TagSuggestionDecision = 'accepted' | 'rejected'
+
+export type TagSuggestionReviewResult = {
+  productId: string
+  tag: string
+  decision: TagSuggestionDecision
+  /** The product's tags after the review. */
+  tags: string[]
+}
+
 export type UserRequest = {
   id: string
   userId: string
