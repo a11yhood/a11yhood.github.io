@@ -1,14 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { CollapsibleCard } from '@/components/CollapsibleCard'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { UserRequest, Product, UserAccount } from '@/lib/types'
 import { APIService } from '@/lib/api'
 import { ShieldCheck } from '@phosphor-icons/react'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { RequestCard } from './RequestCard'
+import { isProductRequest } from '@/lib/requestTypes'
 
 type AdminRequestsPanelProps = {
   adminId: string
@@ -24,6 +27,7 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
   // Collapsible handled by CollapsibleCard
   const [reviewingRequest, setReviewingRequest] = useState<UserRequest | null>(null)
   const [reviewAction, setReviewAction] = useState<'approve' | 'reject' | null>(null)
+  const [reviewerNote, setReviewerNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [userLookup, setUserLookup] = useState<Record<string, UserAccount>>({})
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -69,11 +73,23 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
     resolveUserLookup()
   }, [allRequests, userLookup])
 
+  // Appealed products are always fetched: the page's product list may predate
+  // an unban, and the card shows whether the product is still banned.
+  const appealedProductIds = useMemo(() => new Set(
+    allRequests
+      .filter((request) => request.type === 'ban-appeal' && !!request.productId)
+      .map((request) => request.productId as string)
+  ), [allRequests])
+
+  const canUseProductFromProps = useCallback((productId: string): boolean => (
+    !appealedProductIds.has(productId) && products.some((product) => product.id === productId)
+  ), [appealedProductIds, products])
+
   useEffect(() => {
     const resolveRequestProducts = async () => {
       const productIds = Array.from(new Set(
         allRequests
-          .filter((request) => request.type === 'product-ownership' && !!request.productId)
+          .filter((request) => isProductRequest(request) && !!request.productId)
           .map((request) => request.productId as string)
       ))
 
@@ -81,8 +97,7 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
 
       const missing = productIds.filter((id) => {
         const alreadyResolved = Object.prototype.hasOwnProperty.call(requestProductLookup, id)
-        const alreadyInProps = products.some((product) => product.id === id)
-        return !alreadyResolved && !alreadyInProps
+        return !alreadyResolved && !canUseProductFromProps(id)
       })
 
       if (missing.length === 0) return
@@ -106,11 +121,34 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
     }
 
     void resolveRequestProducts()
-  }, [allRequests, products, requestProductLookup])
+  }, [allRequests, canUseProductFromProps, requestProductLookup])
 
   const getRequestProduct = (productId?: string): Product | null => {
     if (!productId) return null
-    return products.find((product) => product.id === productId) || requestProductLookup[productId] || null
+    if (canUseProductFromProps(productId)) {
+      return products.find((product) => product.id === productId) || null
+    }
+    return requestProductLookup[productId] || null
+  }
+
+  const getProductState = (request: UserRequest) => {
+    const product = getRequestProduct(request.productId)
+    const productResolutionPending = Boolean(
+      request.productId &&
+      !canUseProductFromProps(request.productId) &&
+      !Object.prototype.hasOwnProperty.call(requestProductLookup, request.productId)
+    )
+    // A deleted product leaves an appeal with no product ID at all.
+    const productMissing = isProductRequest(request) && !productResolutionPending && (
+      request.productId ? !product : request.type === 'ban-appeal'
+    )
+    return { product, productResolutionPending, productMissing }
+  }
+
+  const closeReview = () => {
+    setReviewingRequest(null)
+    setReviewAction(null)
+    setReviewerNote('')
   }
 
   const loadRequests = async () => {
@@ -146,6 +184,7 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
       }
       setReviewingRequest(freshRequest)
       setReviewAction(action)
+      setReviewerNote('')
     } catch (error) {
       console.error('Failed to load fresh request:', error)
       notify.error('Failed to load request details')
@@ -169,27 +208,36 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
       const stillExists = freshRequests.find(r => r.id === reviewingRequest.id)
       if (!stillExists) {
         notify.error('Request no longer exists. Please refresh.')
-        setReviewingRequest(null)
-        setReviewAction(null)
+        closeReview()
         await loadRequests()
         return
       }
       if (stillExists.status !== 'pending') {
         notify.error(`This request has already been ${stillExists.status}`)
-        setReviewingRequest(null)
-        setReviewAction(null)
+        closeReview()
         await loadRequests()
         return
       }
 
       const result = reviewAction === 'approve'
-        ? await APIService.approveRequest(stillExists.id, adminId)
-        : await APIService.rejectRequest(stillExists.id, adminId)
+        ? await APIService.approveRequest(stillExists.id, adminId, reviewerNote)
+        : await APIService.rejectRequest(stillExists.id, adminId, reviewerNote)
 
       if (result) {
-        notify.success(`Request ${reviewAction}d successfully`)
-        setReviewingRequest(null)
-        setReviewAction(null)
+        notify.success(
+          stillExists.type === 'ban-appeal' && reviewAction === 'approve'
+            ? 'Appeal approved. The product is no longer banned.'
+            : `Request ${reviewAction}d successfully`
+        )
+        closeReview()
+        if (stillExists.type === 'ban-appeal' && stillExists.productId) {
+          // Re-fetch the product so the card shows that it is no longer banned.
+          setRequestProductLookup((prev) => {
+            const next = { ...prev }
+            delete next[stillExists.productId as string]
+            return next
+          })
+        }
         await loadRequests()
       } else {
         notify.error('Failed to process request')
@@ -242,7 +290,7 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
       <CollapsibleCard
         iconLeft={<ShieldCheck size={24} />}
         title="User Requests"
-        description="Review and manage user requests for admin, moderator, product editor, and collection editor access."
+        description="Review and manage user requests for admin, moderator, product editor, and collection editor access, and appeals of product bans."
         defaultOpen
       >
           {loading ? (
@@ -269,13 +317,7 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
                   </p>
                 ) : (
                   pendingRequests.map((request) => {
-                    const product = getRequestProduct(request.productId)
-                    const productResolutionPending = Boolean(
-                      request.productId &&
-                      !products.some((p) => p.id === request.productId) &&
-                      !Object.prototype.hasOwnProperty.call(requestProductLookup, request.productId)
-                    )
-                    const productMissing = request.type === 'product-ownership' && request.productId && !product && !productResolutionPending
+                    const { product, productResolutionPending, productMissing } = getProductState(request)
                     const isRoleRequest = request.type === 'admin' || request.type === 'moderator'
 
                     return (
@@ -304,13 +346,7 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
                   </p>
                 ) : (
                   reviewedRequests.map((request) => {
-                    const product = getRequestProduct(request.productId)
-                    const productResolutionPending = Boolean(
-                      request.productId &&
-                      !products.some((p) => p.id === request.productId) &&
-                      !Object.prototype.hasOwnProperty.call(requestProductLookup, request.productId)
-                    )
-                    const productMissing = request.type === 'product-ownership' && request.productId && !product && !productResolutionPending
+                    const { product, productResolutionPending, productMissing } = getProductState(request)
 
                     return (
                       <RequestCard
@@ -332,10 +368,7 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
       </CollapsibleCard>
 
       <Dialog open={!!reviewingRequest} onOpenChange={(open) => {
-        if (!open) {
-          setReviewingRequest(null)
-          setReviewAction(null)
-        }
+        if (!open) closeReview()
       }}>
         <DialogContent>
           <DialogHeader>
@@ -352,32 +385,46 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
                   ? `Approve this request to add a new source domain. The domain will be added to the allowed sources list.`
                   : reviewingRequest?.type === 'collection-ownership'
                   ? `Approve ${reviewingRequest?.userName}'s request to become an editor of this collection.`
+                  : reviewingRequest?.type === 'ban-appeal'
+                  ? `Approve ${reviewingRequest?.userName}'s appeal. This unbans the product: it appears in lists again and can be edited.`
                   : `Approve ${reviewingRequest?.userName}'s request to become an editor of this product.`
                 : reviewingRequest?.type === 'source-domain'
                 ? `Reject this source domain request.`
+                : reviewingRequest?.type === 'ban-appeal'
+                ? `Reject ${reviewingRequest?.userName}'s appeal. The product stays banned, and they can't appeal this ban again.`
                 : `Reject ${reviewingRequest?.userName}'s request.`
               }
             </DialogDescription>
           </DialogHeader>
           
           <div className="space-y-4">
-            {reviewingRequest?.type === 'source-domain' && (reviewingRequest.message || reviewingRequest.reason) && (
+            {(reviewingRequest?.type === 'source-domain' || reviewingRequest?.type === 'ban-appeal') &&
+              (reviewingRequest.message || reviewingRequest.reason) && (
               <div className="bg-muted p-3 rounded">
-                <p className="text-sm font-medium mb-1">Request Details:</p>
+                <p className="text-sm font-medium mb-1">
+                  {reviewingRequest.type === 'ban-appeal' ? 'Appeal:' : 'Request Details:'}
+                </p>
                 <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                   {reviewingRequest.message || reviewingRequest.reason}
                 </p>
               </div>
             )}
+            <div className="space-y-2">
+              <Label htmlFor="reviewer-note">Note to the requester (optional)</Label>
+              <Textarea
+                id="reviewer-note"
+                value={reviewerNote}
+                onChange={(event) => setReviewerNote(event.target.value)}
+                maxLength={1000}
+                rows={3}
+              />
+            </div>
           </div>
 
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => {
-                setReviewingRequest(null)
-                setReviewAction(null)
-              }}
+              onClick={closeReview}
               disabled={submitting}
             >
               Cancel

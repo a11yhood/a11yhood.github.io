@@ -5,7 +5,8 @@
  * on a live backend so failures are deterministic and not network-dependent.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { APIError, APIService } from '@/lib/api'
 import { AdminRequestsPanel } from '@/components/AdminRequestsPanel'
@@ -17,6 +18,10 @@ vi.mock('@/contexts/NotificationContext', () => ({
       success: vi.fn(),
       error: vi.fn(),
     },
+    // Read by DialogNotifications inside the review dialog.
+    notifications: [],
+    dismiss: vi.fn(),
+    dismissModal: vi.fn(),
   }),
 }))
 
@@ -49,7 +54,7 @@ describe('AdminRequestsPanel API Contract', () => {
     expect(options?.headers).toMatchObject({
       'Content-Type': 'application/json',
     })
-    expect(options?.body).toBe(JSON.stringify({ status: 'approved' }))
+    expect(options?.body).toBe(JSON.stringify({ status: 'approved', reviewer_note: 'looks good' }))
 
     expect(result).toBeTruthy()
     expect(result?.status).toBe('approved')
@@ -77,7 +82,7 @@ describe('AdminRequestsPanel API Contract', () => {
     const [url, options] = fetchSpy.mock.calls[0]
     expect(String(url)).toContain('/api/requests/req-456')
     expect(options?.method).toBe('PATCH')
-    expect(options?.body).toBe(JSON.stringify({ status: 'rejected' }))
+    expect(options?.body).toBe(JSON.stringify({ status: 'rejected', reviewer_note: 'does not meet criteria' }))
 
     expect(result).toBeTruthy()
     expect(result?.status).toBe('rejected')
@@ -148,5 +153,107 @@ describe('AdminRequestsPanel product ownership request resolution', () => {
     expect(screen.queryByText('Product Not Found')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
     expect(getProductSpy).toHaveBeenCalledWith('b5a1cc2b-a50c-4017-b215-b2921a030ef1')
+  })
+})
+
+describe('AdminRequestsPanel ban appeals (#509)', () => {
+  const appeal: UserRequest = {
+    id: 'appeal-1',
+    userId: 'user-123',
+    userName: 'Requester',
+    type: 'ban-appeal',
+    status: 'pending',
+    createdAt: Date.now(),
+    productId: 'product-1',
+    reason: 'It is a switch adapter, which is assistive tech',
+  }
+
+  const bannedProduct: Product = {
+    id: 'product-1',
+    slug: 'switch-adapter',
+    name: 'Switch Adapter',
+    source: 'Github',
+    description: 'A switch adapter',
+    tags: [],
+    createdAt: Date.now(),
+    editorIds: [],
+    banned: true,
+    bannedReason: 'Not an assistive product',
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.spyOn(APIService, 'getUserAccount').mockResolvedValue({ id: 'user-123', role: 'user', username: 'requester' })
+  })
+
+  function renderPanel(products: Product[] = []) {
+    return render(
+      <MemoryRouter>
+        <AdminRequestsPanel adminId="mod-1" products={products} canManageRoleRequests={false} />
+      </MemoryRouter>
+    )
+  }
+
+  it('labels the appeal and shows the product, its ban reason and the appeal text', async () => {
+    vi.spyOn(APIService, 'getAllRequests').mockResolvedValue([appeal])
+    // The page's product list may be stale, so appealed products are always fetched.
+    const getProduct = vi.spyOn(APIService, 'getProductById').mockResolvedValue(bannedProduct)
+    renderPanel([{ ...bannedProduct, banned: false }])
+
+    expect(await screen.findByText('Ban reason: Not an assistive product')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ban Appeal' })).toBeInTheDocument()
+    expect(screen.getByText('Appeal from user:')).toBeInTheDocument()
+    expect(screen.getByText('It is a switch adapter, which is assistive tech')).toBeInTheDocument()
+    expect(getProduct).toHaveBeenCalledWith('product-1')
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  })
+
+  it('explains that approving unbans the product and sends the reviewer note', async () => {
+    vi.spyOn(APIService, 'getAllRequests').mockResolvedValue([appeal])
+    vi.spyOn(APIService, 'getProductById').mockResolvedValue(bannedProduct)
+    const approve = vi.spyOn(APIService, 'approveRequest').mockResolvedValue({ ...appeal, status: 'approved' })
+    renderPanel()
+
+    await screen.findByText('Ban reason: Not an assistive product')
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Approve Request' })
+    expect(dialog).toHaveAccessibleDescription(/This unbans the product/)
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note to the requester (optional)' }), 'Thanks for explaining')
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+
+    await waitFor(() => expect(approve).toHaveBeenCalledWith('appeal-1', 'mod-1', 'Thanks for explaining'))
+  })
+
+  it('tells the reviewer that rejecting keeps the ban', async () => {
+    vi.spyOn(APIService, 'getAllRequests').mockResolvedValue([appeal])
+    vi.spyOn(APIService, 'getProductById').mockResolvedValue(bannedProduct)
+    renderPanel()
+
+    await screen.findByText('Ban reason: Not an assistive product')
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
+
+    expect(await screen.findByRole('dialog', { name: 'Reject Request' })).toHaveAccessibleDescription(
+      /The product stays banned/
+    )
+  })
+
+  it('blocks approval when the appealed product was deleted', async () => {
+    vi.spyOn(APIService, 'getAllRequests').mockResolvedValue([{ ...appeal, productId: undefined }])
+    renderPanel()
+
+    expect(await screen.findByText('Product Not Found')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled()
+  })
+
+  it('shows when an appealed product is no longer banned', async () => {
+    vi.spyOn(APIService, 'getAllRequests').mockResolvedValue([{ ...appeal, status: 'approved', reviewerNote: 'Unbanned' }])
+    vi.spyOn(APIService, 'getProductById').mockResolvedValue({ ...bannedProduct, banned: false, bannedReason: undefined })
+    renderPanel()
+
+    await userEvent.click(await screen.findByRole('tab', { name: /Reviewed/ }))
+    expect(await screen.findByText('This product is no longer banned.')).toBeInTheDocument()
+    expect(screen.getByText("Reviewer's note:")).toBeInTheDocument()
   })
 })

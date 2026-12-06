@@ -9,6 +9,15 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Added
+
+- Anyone signed in can appeal a product ban from the banned product's page (#509). Moderators and admins review appeals in the user requests panel, which shows the product, its ban reason and the appeal; approving an appeal unbans the product. Your appeals and their outcome appear on your requests page and on the product page. Needs a backend with ban appeals (a11yhood/backend `ban-appeal` requests).
+- Reviewers can add an optional note when approving or rejecting a request; the requester sees it with the request.
+
+### Changed
+
+- The banned-product notice now says the product is banned, not "banned from updates", and explains that banned products are hidden from search and can't be edited.
+
 ### Fixed
 
 - Product page rating, signed out: the "Sign in to rate this product" button wrapped five star radio buttons, and a second button showed "Rate this product" but was named "Sign in to rate this product". Voice control offered the stars as targets that did nothing, and "click Rate this product" did not match (WCAG 4.1.2, 2.5.3). It is now one button named "Rate this product (sign in required)", with decorative stars. See #73.
