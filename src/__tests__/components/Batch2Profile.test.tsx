@@ -77,3 +77,44 @@ describe('ScraperManager edit save (F-9)', () => {
     expect(screen.getByLabelText('Name')).toHaveValue('Renamed')
   })
 })
+
+describe('ScraperManager User-Submitted bulk delete (F-30)', () => {
+  const mk = (id: string, source: string, createdBy: string): Product =>
+    ({ id, name: id, source, description: '', tags: [], createdAt: 1, banned: false, createdBy } as Product)
+  const products = [mk('mine', 'User-Submitted', 'u2'), mk('gh', 'GitHub', 'u2'), mk('sys', 'Thingiverse', 'system')]
+
+  const openDialog = async (onProductsUpdate: (p: Product[]) => void) => {
+    vi.spyOn(APIService, 'getProductSources').mockResolvedValue([])
+    vi.spyOn(APIService, 'getProductCountBySource').mockResolvedValue(0)
+    render(<ScraperManager products={products} onProductsUpdate={onProductsUpdate} role="admin" currentUserId="u1" />)
+    const card = (await screen.findByText('1 product')).closest('div.flex') as HTMLElement
+    fireEvent.click(card.querySelector('button')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  }
+
+  it('uses the backend source delete (including banned products), not per-product deletes', async () => {
+    const bySource = vi.spyOn(APIService, 'deleteProductsBySource').mockResolvedValue({ deletedCount: 1 })
+    const perProduct = vi.spyOn(APIService, 'deleteProduct').mockResolvedValue(undefined)
+    vi.spyOn(APIService, 'getAllProducts').mockResolvedValue([products[1], products[2]])
+    const onProductsUpdate = vi.fn()
+
+    await openDialog(onProductsUpdate)
+
+    await waitFor(() => expect(onProductsUpdate).toHaveBeenCalled())
+    expect(bySource).toHaveBeenCalledWith('User-Submitted', { includeBanned: true })
+    expect(perProduct).not.toHaveBeenCalled()
+    expect(onProductsUpdate.mock.calls[0][0].map((p: Product) => p.id)).toEqual(['gh', 'sys'])
+  })
+
+  it('does not claim success or change the list when the backend deleted nothing', async () => {
+    vi.spyOn(APIService, 'deleteProductsBySource').mockResolvedValue({ deletedCount: 0 })
+    const getAll = vi.spyOn(APIService, 'getAllProducts').mockResolvedValue([])
+    const onProductsUpdate = vi.fn()
+
+    await openDialog(onProductsUpdate)
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(onProductsUpdate).not.toHaveBeenCalled()
+    expect(getAll).not.toHaveBeenCalled()
+  })
+})

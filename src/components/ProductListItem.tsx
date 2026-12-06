@@ -1,3 +1,4 @@
+import { sameProductRatings } from '@/lib/productCardMemo'
 import { memo, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Product, Rating, UserData, Collection } from '@/lib/types'
@@ -28,7 +29,8 @@ type ProductListItemProps = {
 }
 
 export const ProductListItem = memo(function ProductListItem({ product, ratings, collections, selectedTags = [], href, onNavigate, onTagClick, user: _user, showBannedBadge, canModerate, onToggleBan, onDelete, onOpenAddToCollection }: ProductListItemProps) {
-  const [imageError, setImageError] = useState(false)
+  // Remember which URL failed, so a new imageUrl gets a fresh attempt.
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
   const productRatings = useMemo(() => ratings.filter((r) => r.productId === product.id), [ratings, product.id])
   const averageRating = useMemo(() => calculateAverageRating(product.sourceRating, productRatings, product.id), [product.sourceRating, productRatings, product.id])
   const productCollections = useMemo(
@@ -62,7 +64,7 @@ export const ProductListItem = memo(function ProductListItem({ product, ratings,
   const sourceLabel = formatSourceLabel(product.source)
   const updatedTs = product.source_last_updated ?? product.sourceLastUpdated
   const updatedText = updatedTs ? formatRelativeTime(updatedTs) : ''
-  const shouldShowImage = !!product.imageUrl && !imageError
+  const shouldShowImage = !!product.imageUrl && failedImageUrl !== product.imageUrl
   const productTarget = product.slug || product.id
 
   const handleCardClick = (e: React.MouseEvent) => {
@@ -178,7 +180,7 @@ export const ProductListItem = memo(function ProductListItem({ product, ratings,
                   className="w-full h-full object-cover object-center"
                   loading="lazy"
                   decoding="async"
-                  onError={() => setImageError(true)}
+                  onError={() => setFailedImageUrl(product.imageUrl ?? null)}
                 />
               </div>
             </div>
@@ -293,23 +295,23 @@ export const ProductListItem = memo(function ProductListItem({ product, ratings,
     </div>
   )
 }, (prevProps, nextProps) => {
-  // Custom comparison: only re-render if product, user, or product-specific ratings changed
-  if (prevProps.product.id !== nextProps.product.id) return false
+  // Re-render when anything the row displays or acts on changes. `product` is compared by
+  // reference so edits and ban toggles show up; ratings are compared by value.
+  if (prevProps.product !== nextProps.product) return false
   if (prevProps.user?.id !== nextProps.user?.id) return false
+  if (prevProps.canModerate !== nextProps.canModerate) return false
+  if (prevProps.onToggleBan !== nextProps.onToggleBan) return false
+  if (prevProps.href !== nextProps.href) return false
+  if (prevProps.onNavigate !== nextProps.onNavigate) return false
+  if (prevProps.onDelete !== nextProps.onDelete) return false
   if (prevProps.onRate !== nextProps.onRate) return false
   if (prevProps.showBannedBadge !== nextProps.showBannedBadge) return false
   if (prevProps.onTagClick !== nextProps.onTagClick) return false
   if (prevProps.onOpenAddToCollection !== nextProps.onOpenAddToCollection) return false
   if (prevProps.selectedTags !== nextProps.selectedTags) return false
-  
-  // Compare only this product's ratings
-  const prevProductRatings = prevProps.ratings.filter(r => r.productId === prevProps.product.id)
-  const nextProductRatings = nextProps.ratings.filter(r => r.productId === nextProps.product.id)
-  if (prevProductRatings.length !== nextProductRatings.length) return false
-
-  // Compare collections containing this product
+  if (!sameProductRatings(prevProps.ratings, nextProps.ratings, nextProps.product.id)) return false
   if (prevProps.collections !== nextProps.collections) return false
-  
+
   // If all checks pass, skip re-render
   return true
 })
