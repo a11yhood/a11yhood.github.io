@@ -9,6 +9,10 @@ This file starts from the change below; prior history is not backfilled.
 
 ## [Unreleased]
 
+### Added
+
+- Suggested tags on product pages (#510). Under Tags, a "Suggested tags" list shows accessibility tags suggested from words in the product's name and description (no generative AI), each with the words that suggested it. Anyone signed in can add a suggestion to the product or mark it "Not a fit"; either way it isn't suggested again. Signed-out visitors see the list and a sign-in button. Needs a backend with tag suggestions (a11yhood/backend `tag-suggestions` endpoints).
+
 ### Fixed
 
 - Product page rating, signed out: the "Sign in to rate this product" button wrapped five star radio buttons, and a second button showed "Rate this product" but was named "Sign in to rate this product". Voice control offered the stars as targets that did nothing, and "click Rate this product" did not match (WCAG 4.1.2, 2.5.3). It is now one button named "Rate this product (sign in required)", with decorative stars. See #73.

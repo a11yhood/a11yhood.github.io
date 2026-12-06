@@ -1367,6 +1367,12 @@ function App() {
     }
   }
 
+  // A suggested tag was added on the server (#510); keep App's copy of the product in step.
+  const handleProductTagsChange = (productId: string, tags: string[]) => {
+    pendingProductTagsRef.current.set(productId, tags)
+    setProducts((current) => (current || []).map((p) => (p.id === productId ? { ...p, tags } : p)))
+  }
+
   const handleAddTag = async (productIdOrSlug: string, tag: string, productObj?: Product) => {
     if (!user) {
       return
@@ -2253,6 +2259,7 @@ function App() {
                   onRate={handleRate}
                   onDiscuss={handleDiscuss}
                   onAddTag={handleAddTag}
+                  onTagsChange={handleProductTagsChange}
                   onCollectionsChange={setCollections}
                   onCreateCollection={handleCreateCollection}
                   onDelete={handleDeleteProduct}

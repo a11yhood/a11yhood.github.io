@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { StarRating } from './StarRating'
 import { DiscussionSection } from './DiscussionSection'
 import { TagManager } from './TagManager'
+import { SuggestedTags } from './SuggestedTags'
 import { CollectionsManager } from './CollectionsManager'
 import { ProductEditDialog } from './ProductEditDialog'
 import { AddToCollectionDialog } from './AddToCollectionDialog'
@@ -35,6 +36,8 @@ type ProductDetailProps = {
   onRate: (rating: number) => void
   onDiscuss: (content: string, parentId?: string) => void
   onAddTag: (tag: string) => void | Promise<void>
+  /** Called with the product's tags after a suggested tag is added (#510). */
+  onTagsChange?: (tags: string[]) => void
   onAddToCollection?: (collectionSlug: string, targets?: AddToCollectionTargets) => void
   onRemoveFromCollection?: (collectionSlug: string, targets?: AddToCollectionTargets) => void
   onCreateCollection?: (collection: CollectionCreateInput) => void
@@ -62,6 +65,7 @@ export function ProductDetail({
   onRate,
   onDiscuss,
   onAddTag,
+  onTagsChange,
   onAddToCollection,
   onRemoveFromCollection,
   onCreateCollection,
@@ -517,6 +521,12 @@ export function ProductDetail({
               allTags={allTags}
               onAddTag={onAddTag}
               user={user}
+              onRequireLogin={handleRequireLogin}
+            />
+            <SuggestedTags
+              product={product}
+              user={user}
+              onTagsChange={onTagsChange}
               onRequireLogin={handleRequireLogin}
             />
           </div>
