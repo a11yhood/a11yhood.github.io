@@ -64,6 +64,9 @@ export function CollectionDetail({
   const [isAddingCollaborator, setIsAddingCollaborator] = useState(false)
   const [removingCollaboratorId, setRemovingCollaboratorId] = useState<string | null>(null)
   const [requestReason, setRequestReason] = useState('')
+  const [addProductRef, setAddProductRef] = useState('')
+  const [addProductError, setAddProductError] = useState('')
+  const [isSubmittingAddProduct, setIsSubmittingAddProduct] = useState(false)
   const [isSubmittingCollaboratorRequest, setIsSubmittingCollaboratorRequest] = useState(false)
   const [hasPendingCollaboratorRequest, setHasPendingCollaboratorRequest] = useState(false)
   const [collaboratorError, setCollaboratorError] = useState<string>('')
@@ -582,6 +585,38 @@ export function CollectionDetail({
     }
   }
 
+  // Accepts a product page link (".../product/<slug>") or a bare slug/ID.
+  const handleRequestAddProduct = async () => {
+    if (!userAccount || !addProductRef.trim()) return
+    setAddProductError('')
+    setIsSubmittingAddProduct(true)
+    try {
+      const lastSegment = addProductRef.trim().split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop() || ''
+      const product = await APIService.getProduct(decodeURIComponent(lastSegment))
+      if (!product) {
+        setAddProductError('Product not found. Paste a product page link or ID.')
+        return
+      }
+      await APIService.createUserRequest({
+        userId: userAccount.id,
+        userName: userAccount.username || userAccount.displayName || 'unknown-user',
+        userAvatarUrl: userAccount.avatarUrl,
+        type: 'collection-add-product',
+        reason: requestReason.trim() || `Please add ${product.name} to ${collection.name}.`,
+        collectionId: collection.id,
+        productId: product.id,
+      })
+      setAddProductRef('')
+      setRequestReason('')
+      notify.success('Request sent to the collection’s editors')
+    } catch (error) {
+      const apiError = error as { data?: { detail?: string }; message?: string }
+      setAddProductError(apiError.data?.detail || apiError.message || 'Failed to send request.')
+    } finally {
+      setIsSubmittingAddProduct(false)
+    }
+  }
+
   const handleRemoveNestedCollection = async (sourceIndex: number) => {
     if (!canManageCollectionProducts) {
       return
@@ -840,6 +875,32 @@ export function CollectionDetail({
                 </Button>
                 <p className="text-xs text-muted-foreground">
                   This adds a collaborator request to the admin request queue for owner/admin review.
+                </p>
+
+                <label htmlFor="add-product-request-ref" className="text-sm font-medium block pt-2">
+                  Request a product be added
+                </label>
+                <Input
+                  id="add-product-request-ref"
+                  value={addProductRef}
+                  onChange={(event) => setAddProductRef(event.target.value)}
+                  placeholder="Product page link or ID"
+                  aria-describedby={addProductError ? 'add-product-error' : undefined}
+                />
+                <Button
+                  variant="outline"
+                  disabled={isSubmittingAddProduct || !addProductRef.trim()}
+                  onClick={handleRequestAddProduct}
+                >
+                  Request to add product
+                </Button>
+                {addProductError && (
+                  <p id="add-product-error" className="text-sm text-destructive" role="alert">
+                    {addProductError}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  The optional reason above is sent with the request. You won't become a collaborator.
                 </p>
               </div>
             )}
