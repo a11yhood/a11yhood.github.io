@@ -12,6 +12,8 @@ export type RequestCardProps = {
   product?: Product | null
   productLoading?: boolean
   productMissing?: boolean
+  /** Name of the target collection, for collection requests. */
+  collectionName?: string
   userLookup?: Record<string, { name?: string; role?: UserAccount['role'] | 'unknown'; username?: string }>
   showActions?: boolean
   allowDeleteReviewed?: boolean
@@ -87,6 +89,7 @@ export function RequestCard({
   product,
   productLoading,
   productMissing,
+  collectionName,
   userLookup,
   showActions,
   allowDeleteReviewed,
@@ -177,17 +180,21 @@ export function RequestCard({
             </div>
           </div>
 
-          {request.type === 'collection-add-product' && request.productId && (
+          {request.type === 'collection-add-product' && (
             <div className="flex items-center gap-2 bg-muted p-3 rounded">
               <Package size={18} className="text-muted-foreground" />
               <div className="space-y-1">
-                <p className="text-sm font-medium">Product to add</p>
-                <Link
-                  to={`/product/${encodeURIComponent(request.productId)}`}
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                >
-                  View product
-                </Link>
+                <p className="text-sm font-medium">
+                  Add {product?.name ?? 'a product'} to {collectionName ?? 'this collection'}
+                </p>
+                {request.productId && (
+                  <Link
+                    to={`/product/${encodeURIComponent(product?.slug ?? request.productId)}`}
+                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  >
+                    View product
+                  </Link>
+                )}
               </div>
             </div>
           )}
