@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FolderOpen } from '@phosphor-icons/react'
 import { APIService } from '@/lib/api'
-import { Collection, Product, UserRequest } from '@/lib/types'
+import { Collection, Product, UserAccount, UserRequest } from '@/lib/types'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { RequestCard } from './RequestCard'
 
@@ -23,7 +23,9 @@ export function CollectionRequestsReviewPanel({ userId }: CollectionRequestsRevi
   const [requests, setRequests] = useState<UserRequest[]>([])
   const [collections, setCollections] = useState<Record<string, Collection | null>>({})
   const [products, setProducts] = useState<Record<string, Product | null>>({})
-  const [requesters, setRequesters] = useState<Record<string, { name?: string; username?: string }>>({})
+  const [requesters, setRequesters] = useState<
+    Record<string, { name?: string; username?: string; role?: UserAccount['role'] }>
+  >({})
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -59,7 +61,11 @@ export function CollectionRequestsReviewPanel({ userId }: CollectionRequestsRevi
         Object.fromEntries(
           Object.entries(userMap).map(([id, account]) => [
             id,
-            { name: account?.displayName || account?.username, username: account?.username },
+            {
+              name: account?.displayName || account?.username,
+              username: account?.username,
+              role: account?.role,
+            },
           ])
         )
       )
@@ -111,10 +117,9 @@ export function CollectionRequestsReviewPanel({ userId }: CollectionRequestsRevi
               request={request}
               product={request.productId ? products[request.productId] : null}
               collectionName={request.collectionId ? collections[request.collectionId]?.name : undefined}
-              userLookup={Object.fromEntries(
-                Object.entries(requesters).map(([id, r]) => [id, { ...r, role: 'user' as const }])
-              )}
-              showActions={busyId !== request.id}
+              userLookup={requesters}
+              // One review at a time: disable every card while any request is in flight.
+              showActions={busyId === null}
               onApprove={(r) => void review(r, 'approve')}
               onReject={(r) => void review(r, 'reject')}
             />

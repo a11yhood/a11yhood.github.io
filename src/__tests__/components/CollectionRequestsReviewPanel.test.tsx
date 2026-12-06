@@ -134,4 +134,44 @@ describe('CollectionRequestsReviewPanel', () => {
     )
     await waitFor(() => expect(getAll).toHaveBeenCalledTimes(2))
   })
+
+  it('shows the requester\'s real role, not a hard-coded one', async () => {
+    vi.spyOn(APIService, 'getAllRequests').mockResolvedValue([makeRequest({})])
+    vi.mocked(APIService.getUserAccount).mockResolvedValue({
+      id: 'requester-1',
+      username: 'requester',
+      displayName: 'Rita Requester',
+      role: 'moderator',
+    } as UserAccount)
+
+    renderPanel()
+
+    await screen.findByText('Add Cool Widget to Accessible Gadgets')
+    expect(screen.getByText('Moderator')).toBeInTheDocument()
+  })
+
+  it('disables every review button while one request is being processed', async () => {
+    vi.spyOn(APIService, 'getAllRequests').mockResolvedValue([
+      makeRequest({ id: 'first' }),
+      makeRequest({ id: 'second', userId: 'requester-2' }),
+    ])
+    let finish: (value: never) => void = () => {}
+    vi.spyOn(APIService, 'approveRequest').mockReturnValue(
+      new Promise<never>((resolve) => {
+        finish = resolve
+      })
+    )
+    const user = userEvent.setup()
+
+    renderPanel()
+    const approveButtons = await screen.findAllByRole('button', { name: /^approve$/i })
+    expect(approveButtons).toHaveLength(2)
+    await user.click(approveButtons[0])
+
+    // While the first approval is in flight there is nothing left to click on either card.
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: /^(approve|reject)$/i })).toHaveLength(0))
+
+    finish({} as never)
+    await waitFor(() => expect(APIService.getAllRequests).toHaveBeenCalledTimes(2))
+  })
 })
