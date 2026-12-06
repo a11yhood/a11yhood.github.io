@@ -110,6 +110,8 @@ export function RequestCard({
               ? 'Admin Request'
               : request.type === 'collection-ownership'
               ? 'Collection Editor Request'
+              : request.type === 'collection-add-product'
+              ? 'Add Product to Collection Request'
               : request.type === 'source-domain'
                 ? 'Source Domain Request'
                 : 'Product Editor Request'}
@@ -145,13 +147,15 @@ export function RequestCard({
                       ? 'Admin Request'
                       : request.type === 'collection-ownership'
                       ? 'Collection Editor Request'
+                      : request.type === 'collection-add-product'
+                      ? 'Add Product to Collection Request'
                       : request.type === 'source-domain'
                         ? 'Source Domain Request'
                         : 'Product Editor Request'}
                 </p>
                 <p className="text-xs text-muted-foreground font-mono">ID: {request.id}</p>
                 {renderUserIdLine(request.userId, userLookup)}
-                {request.type === 'collection-ownership' && request.collectionId && (
+                {(request.type === 'collection-ownership' || request.type === 'collection-add-product') && request.collectionId && (
                   <p className="text-xs text-muted-foreground font-mono">Collection ID: {request.collectionId}</p>
                 )}
               </div>
@@ -172,6 +176,21 @@ export function RequestCard({
               )}
             </div>
           </div>
+
+          {request.type === 'collection-add-product' && request.productId && (
+            <div className="flex items-center gap-2 bg-muted p-3 rounded">
+              <Package size={18} className="text-muted-foreground" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Product to add</p>
+                <Link
+                  to={`/product/${encodeURIComponent(request.productId)}`}
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  View product
+                </Link>
+              </div>
+            </div>
+          )}
 
           {request.type === 'product-ownership' && request.productId && (
             productLoading ? (
