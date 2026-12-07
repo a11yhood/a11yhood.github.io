@@ -18,14 +18,17 @@ export const DEFAULT_IMAGE_PATH = '/favicon.ico'
 /** Reduce markdown to plain text for use in a description. */
 export function stripMarkdown(value: string): string {
   return value
+    // Run first, while neighbours are still the original markup (`**`, `)`, `]`), so
+    // `**bold**_italic_` and `[link](url)_italic_` are recognised. `_` is in both classes so
+    // that a run like `my__var__name` is never split into a partial match.
+    // Underscores inside a word (snake_case) are not emphasis delimiters.
+    .replace(/(?<![_\p{L}\p{N}])(__|_)(\S(?:.*?\S)?)\1(?![_\p{L}\p{N}])/gu, '$2')
     .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s*[-*+]\s+/gm, '')
     .replace(/(\*\*|\*)(\S(?:.*?\S)?)\1/g, '$2')
-    // Underscores inside a word (snake_case) are not emphasis delimiters.
-    .replace(/(?<![\p{L}\p{N}])(__|_)(\S(?:.*?\S)?)\1(?![\p{L}\p{N}])/gu, '$2')
     .replace(/`+/g, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')

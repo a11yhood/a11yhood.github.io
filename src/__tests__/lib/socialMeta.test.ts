@@ -29,6 +29,16 @@ describe('stripMarkdown', () => {
     expect(stripMarkdown('a_b_')).toBe('a_b_')
     expect(stripMarkdown('_a_b')).toBe('_a_b')
   })
+
+  it('keeps doubled intraword underscores intact', () => {
+    expect(stripMarkdown('my__var__name')).toBe('my__var__name')
+  })
+
+  it('strips underscore emphasis that sits next to other inline markup', () => {
+    expect(stripMarkdown('**bold**_italic_')).toBe('bolditalic')
+    expect(stripMarkdown('_italic_**bold**')).toBe('italicbold')
+    expect(stripMarkdown('[link](https://example.com)_italic_')).toBe('linkitalic')
+  })
 })
 
 describe('safeDecode', () => {
