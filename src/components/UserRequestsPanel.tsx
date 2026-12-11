@@ -10,6 +10,7 @@ import { APIService } from '@/lib/api'
 import { FolderOpen } from '@phosphor-icons/react'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { RequestCard } from './RequestCard'
+import { CollectionRequestsReviewPanel } from './CollectionRequestsReviewPanel'
 
 type UserRequestsPanelProps = {
   user: UserData
@@ -120,6 +121,8 @@ export function UserRequestsPanel({ user, userAccount, onNavigateToProduct: _onN
 
   return (
     <div className="space-y-6">
+      <CollectionRequestsReviewPanel userId={user.id} />
+
       <Card>
         <CardHeader>
           <CardTitle as="h2" className="flex items-center gap-2">

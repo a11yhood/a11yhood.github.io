@@ -206,6 +206,8 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
                     } else {
                       notify.error(errorMessage || 'Failed to submit product')
                     }
+                    // Already reported above; rethrow so the dialog stays open with the user's input.
+                    throw error
                   }
                 }} />
                 <DropdownMenu>
@@ -214,9 +216,12 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
                       variant="ghost"
                       size="sm"
                       className="flex items-center gap-2"
-                      aria-label="User menu"
+                      // The name starts with the username the button shows (WCAG 2.5.3 Label in Name),
+                      // so a voice control user can say "click <username>". It was "User menu", which
+                      // did not include the visible text. See #73.
+                      aria-label={`${userAccount?.username || user.username}, user menu`}
                     >
-                      <UserCircle size={18} />
+                      <UserCircle size={18} aria-hidden="true" />
                       <span className="hidden sm:inline">{userAccount?.username || user.username}</span>
                     </Button>
                   </DropdownMenuTrigger>

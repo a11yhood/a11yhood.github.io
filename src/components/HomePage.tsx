@@ -115,7 +115,7 @@ export function HomePage({ products, blogPosts, blogPostsLoading, ratings, onRat
                 )}
                 <CardHeader>
                   <div className="flex items-start justify-between gap-4">
-                    <CardTitle as="h2" className="text-xl">{post.title}</CardTitle>
+                    <CardTitle as="h3" className="text-xl">{post.title}</CardTitle>
                     <time className="text-sm text-muted-foreground whitespace-nowrap">
                       {displayDate.toLocaleDateString('en-US', {
                         year: 'numeric',
