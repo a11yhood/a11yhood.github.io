@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
@@ -42,6 +42,33 @@ export function ProductFilters({
 }: ProductFiltersProps) {
   const [tagSearch, setTagSearch] = useState('')
   const safeTags = tags.filter(Boolean)
+
+  // Toggling a tag moves its button to the other tag group, which unmounts the
+  // focused element. Keep focus on the same tag so screen reader users are not
+  // dropped back to the top of the page.
+  const tagButtons = useRef(new Map<string, HTMLButtonElement>())
+  const pendingTagFocus = useRef<{ tag: string; wasSelected: boolean } | null>(null)
+
+  // Runs after every commit so a click that does not change selectedTags does
+  // not leave a stale pending tag behind to steal focus later.
+  useEffect(() => {
+    const pending = pendingTagFocus.current
+    if (pending === null) return
+    pendingTagFocus.current = null
+    if (selectedTags.includes(pending.tag) !== pending.wasSelected) {
+      tagButtons.current.get(pending.tag)?.focus()
+    }
+  })
+
+  const handleTagToggle = (tag: string) => {
+    pendingTagFocus.current = { tag, wasSelected: selectedTags.includes(tag) }
+    onTagToggle(tag)
+  }
+
+  const registerTagButton = (tag: string) => (el: HTMLButtonElement | null) => {
+    if (el) tagButtons.current.set(tag, el)
+    else tagButtons.current.delete(tag)
+  }
 
   // Group small-count sources under "Other"
   const MAJOR_THRESHOLD = 5
@@ -188,7 +215,8 @@ export function ProductFilters({
                         role="switch"
                         aria-checked="true"
                         aria-label={tag}
-                        onClick={() => onTagToggle(tag)}
+                        ref={registerTagButton(tag)}
+                        onClick={() => handleTagToggle(tag)}
                         className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {tag}
@@ -210,7 +238,8 @@ export function ProductFilters({
                     role="switch"
                     aria-checked="false"
                     aria-label={tag}
-                    onClick={() => onTagToggle(tag)}
+                    ref={registerTagButton(tag)}
+                    onClick={() => handleTagToggle(tag)}
                     className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {tag}
