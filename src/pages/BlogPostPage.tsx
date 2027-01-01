@@ -3,11 +3,8 @@ import { Button } from '@/components/ui/button'
 import { BlogPostDetail } from '@/components/BlogPostDetail'
 import { BlogPostEditor } from '@/components/BlogPostEditor'
 import { BlogPost, UserAccount } from '@/lib/types'
-import { APIService } from '@/lib/api'
-import { useNotifications } from '@/contexts/NotificationContext'
 
 export function BlogPostPage({ blogPosts, userAccount }: { blogPosts: BlogPost[], userAccount: UserAccount | null }) {
-    const { notify } = useNotifications()
     const { slug } = useParams()
     const navigate = useNavigate()
     const [searchParams, setSearchParams] = useSearchParams()
@@ -27,18 +24,10 @@ export function BlogPostPage({ blogPosts, userAccount }: { blogPosts: BlogPost[]
         )
     }
 
-    const handleSave = async (updatedPost: BlogPost) => {
-        try {
-            await APIService.updateBlogPost(post.id, updatedPost)
-            notify.success('Blog post updated successfully')
-            // Remove edit mode from URL
-            setSearchParams({})
-            // Reload blog posts
-            window.location.reload()
-        } catch (error) {
-            notify.error('Failed to update blog post')
-            console.error('Update error:', error)
-        }
+    const handleSave = (_updatedPost: BlogPost) => {
+        // BlogPostEditor already saved via APIService.updateBlogPost and showed a toast.
+        setSearchParams({})
+        window.location.reload()
     }
 
     const handleCancelEdit = () => {
@@ -50,6 +39,7 @@ export function BlogPostPage({ blogPosts, userAccount }: { blogPosts: BlogPost[]
             <div>
                 <h1 className="text-3xl font-bold mb-6">Edit Blog Post</h1>
                 <BlogPostEditor
+                    key={post.id}
                     post={post}
                     authorName={userAccount.username || 'Unknown'}
                     authorId={userAccount.id}
