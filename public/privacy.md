@@ -47,4 +47,4 @@ We will update this page, and the date above, when our practices change.
 
 ## Contact
 
-Email [CONTACT_EMAIL](mailto:CONTACT_EMAIL) with questions or requests about your information.
+Email [create-contact@uw.edu](mailto:create-contact@uw.edu) with questions or requests about your information.
