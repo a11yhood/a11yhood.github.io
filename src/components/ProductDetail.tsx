@@ -1,6 +1,7 @@
 import { isDevModeEnabled } from '@/lib/devMode'
 import { ShareButton } from '@/components/ShareButton'
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { Link as LinkIcon, Trash, Prohibit, CheckCircle, Star } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -51,13 +52,15 @@ type ProductDetailProps = {
   autoOpenOwnershipRequest?: boolean
 }
 
+const EMPTY_COLLECTIONS: Collection[] = []
+
 export function ProductDetail({
   product,
   ratings,
   discussions,
   user,
   userAccount,
-  userCollections = [],
+  userCollections = EMPTY_COLLECTIONS,
   onBack,
   onRate,
   onDiscuss,
@@ -170,6 +173,67 @@ export function ProductDetail({
   const prevShowAddToCollectionDialogRef = useRef(false)
   const [banDialogOpen, setBanDialogOpen] = useState(false)
   const [banReason, setBanReason] = useState('')
+  const [productOwners, setProductOwners] = useState<UserAccount[]>([])
+  const [ownersLoaded, setOwnersLoaded] = useState(false)
+  const [editorsCardOpen, setEditorsCardOpen] = useState(Boolean(autoOpenOwnershipRequest))
+  const [openRequestFormFromSummary, setOpenRequestFormFromSummary] = useState(false)
+  const editorsSectionRef = useRef<HTMLDivElement>(null)
+
+  const loadProductOwners = useCallback(async () => {
+    try {
+      const owners = await APIService.getProductOwners(product.id)
+      setProductOwners(Array.isArray(owners) ? owners : [])
+    } catch {
+      setProductOwners([])
+    } finally {
+      setOwnersLoaded(true)
+    }
+  }, [product.id])
+
+  useEffect(() => {
+    setOwnersLoaded(false)
+    void loadProductOwners()
+  }, [loadProductOwners])
+
+  const isSystemAccount = (account: UserAccount) =>
+    account.username?.toLowerCase() === 'system' || account.id?.toLowerCase() === 'system'
+
+  const visibleOwners = productOwners.filter((account) => !isSystemAccount(account))
+  const creatorId = product.createdBy || product.submittedBy || null
+  const primaryOwner = creatorId
+    ? visibleOwners.find((account) => account.id === creatorId) || null
+    : null
+  const additionalEditors = visibleOwners.filter((account) => !primaryOwner || account.id !== primaryOwner.id)
+
+  const renderPersonLink = (account: UserAccount) => {
+    const label = account.displayName || account.username || 'User'
+    if (account.username) {
+      return (
+        <Link
+          key={account.id}
+          to={`/profile/${encodeURIComponent(account.username)}`}
+          className="font-medium text-foreground underline underline-offset-2 hover:text-primary transition-colors"
+        >
+          {label}
+        </Link>
+      )
+    }
+    return (
+      <span key={account.id} className="font-medium text-foreground">
+        {label}
+      </span>
+    )
+  }
+
+  const handleRequestToEditClick = () => {
+    if (!user) {
+      handleRequireLogin()
+      return
+    }
+    setEditorsCardOpen(true)
+    setOpenRequestFormFromSummary(true)
+    editorsSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+  }
 
   // Load collections function (extracted for reuse)
   const loadCollections = useCallback(async () => {
@@ -456,7 +520,7 @@ export function ProductDetail({
               )}
             </div>
 
-            <div className="flex items-center gap-3 mb-6">
+            <div className="flex items-center gap-3 mb-4">
               <a
                 href={product.sourceUrl}
                 target="_blank"
@@ -468,6 +532,48 @@ export function ProductDetail({
                 <LinkIcon size={14} />
               </a>
             </div>
+
+            {ownersLoaded && (
+              <div className="text-sm text-muted-foreground mb-6 space-y-1" aria-label="Product ownership">
+                {primaryOwner ? (
+                  <p>
+                    Owned by {renderPersonLink(primaryOwner)}
+                    {additionalEditors.length > 0 && (
+                      <>
+                        {' · Edited by '}
+                        {additionalEditors.map((editor, idx) => (
+                          <span key={editor.id}>
+                            {idx > 0 && ', '}
+                            {renderPersonLink(editor)}
+                          </span>
+                        ))}
+                      </>
+                    )}
+                  </p>
+                ) : additionalEditors.length > 0 ? (
+                  <p>
+                    Edited by{' '}
+                    {additionalEditors.map((editor, idx) => (
+                      <span key={editor.id}>
+                        {idx > 0 && ', '}
+                        {renderPersonLink(editor)}
+                      </span>
+                    ))}
+                  </p>
+                ) : (
+                  <p className="flex flex-wrap items-center gap-2">
+                    <span>No owner yet.</span>
+                    <button
+                      type="button"
+                      onClick={handleRequestToEditClick}
+                      className="text-primary underline underline-offset-2 hover:text-primary/80 font-medium cursor-pointer"
+                    >
+                      Request to edit
+                    </button>
+                  </p>
+                )}
+              </div>
+            )}
 
             <MarkdownText
               text={product.description}
@@ -547,16 +653,25 @@ export function ProductDetail({
             />
           </CollapsibleCard>
 
-          <CollapsibleCard title="Editors" defaultOpen={false}>
-            <ProductEditors
-              productId={product.id}
-              username={user?.username || null}
-              isEditor={isEditorForEditorsCard}
-              userAccount={userAccount}
-              onEditorsChange={onEditorsChange}
-              autoOpenRequestForm={autoOpenOwnershipRequest}
-            />
-          </CollapsibleCard>
+          <div ref={editorsSectionRef}>
+            <CollapsibleCard
+              title="Editors"
+              open={editorsCardOpen}
+              onOpenChange={setEditorsCardOpen}
+            >
+              <ProductEditors
+                productId={product.id}
+                username={user?.username || null}
+                isEditor={isEditorForEditorsCard}
+                userAccount={userAccount}
+                onEditorsChange={() => {
+                  void loadProductOwners()
+                  onEditorsChange?.()
+                }}
+                autoOpenRequestForm={autoOpenOwnershipRequest || openRequestFormFromSummary}
+              />
+            </CollapsibleCard>
+          </div>
         </div>
       </div>
 
