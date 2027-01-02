@@ -56,6 +56,13 @@ export function AppFooter() {
               </a>
               <span className="text-muted-foreground/50" aria-hidden="true">•</span>
               <a
+                href="/accessibility"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Accessibility
+              </a>
+              <span className="text-muted-foreground/50" aria-hidden="true">•</span>
+              <a
                 href="/privacy"
                 className="text-muted-foreground hover:text-foreground transition-colors"
               >
