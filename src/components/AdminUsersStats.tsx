@@ -15,6 +15,16 @@ import { CollapsibleCard } from '@/components/CollapsibleCard'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { UserAccount } from '@/lib/types'
 import { APIService } from '@/lib/api'
@@ -25,7 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Users, TrendUp, ChatCircle, Star, Package, Calendar, CircleNotch } from '@phosphor-icons/react'
+import { Users, TrendUp, ChatCircle, Star, Package, Calendar, CircleNotch, Prohibit, CheckCircle, Trash } from '@phosphor-icons/react'
 import { useNotifications } from '@/contexts/NotificationContext'
 
 type UserStats = {
@@ -100,12 +110,23 @@ const mapWithConcurrency = async <T, R>(
   return results
 }
 
-export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole?: 'user' | 'moderator' | 'admin' }) {
+export function AdminUsersStats({
+  currentUserRole = 'admin',
+  currentUserId,
+}: {
+  currentUserRole?: 'user' | 'moderator' | 'admin'
+  currentUserId?: string
+}) {
   const { notify } = useNotifications()
   const navigate = useNavigate()
   const [users, setUsers] = useState<UserWithStats[]>([])
   const [loadingUsers, setLoadingUsers] = useState(true)
   const [sortBy, setSortBy] = useState<'contributions' | 'recent' | 'joined'>('contributions')
+  const [banTarget, setBanTarget] = useState<UserWithStats | null>(null)
+  const [banReason, setBanReason] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<UserWithStats | null>(null)
+  const [moderationBusy, setModerationBusy] = useState(false)
+  const [statusAnnouncement, setStatusAnnouncement] = useState('')
   const canManageRoles = currentUserRole === 'admin'
 
   const loadUsers = useCallback(async () => {
@@ -178,6 +199,71 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
     } catch (error) {
       console.error('Failed to update user role:', error)
       notify.error('Failed to update user role')
+    }
+  }
+
+  const canModerateTarget = (target: UserWithStats) =>
+    canManageRoles &&
+    target.id !== currentUserId &&
+    target.role !== 'admin' &&
+    target.role !== 'moderator'
+
+  const handleConfirmBan = async () => {
+    if (!banTarget) return
+    const identifier = banTarget.username || banTarget.id
+    const displayLabel = banTarget.username || banTarget.displayName || banTarget.id
+    setModerationBusy(true)
+    try {
+      await APIService.banUser(identifier, true, banReason)
+      setBanTarget(null)
+      setBanReason('')
+      await loadUsers()
+      const msg = `${displayLabel} has been banned.`
+      setStatusAnnouncement(msg)
+      notify.success(msg)
+    } catch (error) {
+      const msg = error instanceof Error && error.message ? error.message : 'Failed to ban user'
+      notify.error(msg)
+    } finally {
+      setModerationBusy(false)
+    }
+  }
+
+  const handleUnban = async (target: UserWithStats) => {
+    const identifier = target.username || target.id
+    const displayLabel = target.username || target.displayName || target.id
+    setModerationBusy(true)
+    try {
+      await APIService.banUser(identifier, false)
+      await loadUsers()
+      const msg = `${displayLabel} has been unbanned.`
+      setStatusAnnouncement(msg)
+      notify.success(msg)
+    } catch (error) {
+      const msg = error instanceof Error && error.message ? error.message : 'Failed to unban user'
+      notify.error(msg)
+    } finally {
+      setModerationBusy(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    const identifier = deleteTarget.username || deleteTarget.id
+    const displayLabel = deleteTarget.username || deleteTarget.displayName || deleteTarget.id
+    setModerationBusy(true)
+    try {
+      await APIService.deleteUser(identifier)
+      setDeleteTarget(null)
+      await loadUsers()
+      const msg = `${displayLabel} has been permanently deleted.`
+      setStatusAnnouncement(msg)
+      notify.success(msg)
+    } catch (error) {
+      const msg = error instanceof Error && error.message ? error.message : 'Failed to delete user'
+      notify.error(msg)
+    } finally {
+      setModerationBusy(false)
     }
   }
 
@@ -387,6 +473,7 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
                     <TableHead className="text-center">Total</TableHead>
                     <TableHead>Joined</TableHead>
                     <TableHead>Last Active</TableHead>
+                    {canManageRoles && <TableHead>Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -401,7 +488,7 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
                             </AvatarFallback>
                           </Avatar>
                           <div>
-                            <div className="font-medium">
+                            <div className="font-medium flex flex-wrap items-center gap-2">
                               {user.username ? (
                                 <Link
                                   to={`/profile/${encodeURIComponent(user.username)}`}
@@ -413,8 +500,19 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
                               ) : (
                                 'Unknown user'
                               )}
+                              {user.banned && (
+                                <Badge variant="destructive" className="inline-flex items-center gap-1">
+                                  <Prohibit size={12} aria-hidden="true" />
+                                  <span>Banned</span>
+                                </Badge>
+                              )}
                             </div>
                             <div className="text-sm text-muted-foreground">{user.email || '—'}</div>
+                            {user.banned && user.bannedReason && (
+                              <div className="text-xs text-muted-foreground">
+                                Reason: {user.bannedReason}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -471,6 +569,55 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
                           {formatRelativeTime(user.lastActive)}
                         </div>
                       </TableCell>
+                      {canManageRoles && (
+                        <TableCell>
+                          {canModerateTarget(user) ? (
+                            <div className="flex items-center gap-2">
+                              {user.banned ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={moderationBusy}
+                                  onClick={() => void handleUnban(user)}
+                                  aria-label={`Unban ${user.username || user.id}`}
+                                >
+                                  <CheckCircle size={14} aria-hidden="true" className="mr-1" />
+                                  Unban
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={moderationBusy}
+                                  onClick={() => {
+                                    setBanReason('')
+                                    setBanTarget(user)
+                                  }}
+                                  aria-label={`Ban ${user.username || user.id}`}
+                                >
+                                  <Prohibit size={14} aria-hidden="true" className="mr-1" />
+                                  Ban
+                                </Button>
+                              )}
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                disabled={moderationBusy}
+                                onClick={() => setDeleteTarget(user)}
+                                aria-label={`Delete ${user.username || user.id}`}
+                              >
+                                <Trash size={14} aria-hidden="true" className="mr-1" />
+                                Delete
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -479,6 +626,95 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
           )}
         </div>
       </CollapsibleCard>
+
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {statusAnnouncement}
+      </div>
+
+      {/* Ban confirmation dialog */}
+      <Dialog
+        open={Boolean(banTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setBanTarget(null)
+            setBanReason('')
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ban {banTarget?.username || banTarget?.id}?</DialogTitle>
+            <DialogDescription>
+              Banning suspends {banTarget?.username || banTarget?.id} from signing in or using authenticated features. You can unban them later.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="ban-user-reason">Reason (optional)</Label>
+            <Input
+              id="ban-user-reason"
+              value={banReason}
+              onChange={(event) => setBanReason(event.target.value)}
+              placeholder="Reason for suspending this account"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={moderationBusy}
+              onClick={() => {
+                setBanTarget(null)
+                setBanReason('')
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={moderationBusy}
+              onClick={() => void handleConfirmBan()}
+            >
+              {moderationBusy ? 'Banning...' : 'Confirm ban'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {deleteTarget?.username || deleteTarget?.id}?</DialogTitle>
+            <DialogDescription>
+              Deleting {deleteTarget?.username || deleteTarget?.id} is permanent and cannot be undone. Deleting does not block re-signup — ban the account instead if you want to prevent them from returning.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={moderationBusy}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={moderationBusy}
+              onClick={() => void handleConfirmDelete()}
+            >
+              {moderationBusy ? 'Deleting...' : 'Permanently delete'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -1015,6 +1015,31 @@ export class APIService {
     })
   }
 
+  static async banUser(
+    username: string,
+    banned: boolean,
+    reason?: string
+  ): Promise<{ id: string; username?: string; banned: boolean; authUpdated?: boolean }> {
+    return request<{ id: string; username?: string; banned: boolean; authUpdated?: boolean }>(
+      `/users/${encodeURIComponent(username)}/ban`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ banned, reason: reason?.trim() || undefined }),
+      }
+    )
+  }
+
+  static async deleteUser(
+    username: string
+  ): Promise<{ deleted: boolean; id?: string; username?: string; authDeleted?: boolean }> {
+    return request<{ deleted: boolean; id?: string; username?: string; authDeleted?: boolean }>(
+      `/users/${encodeURIComponent(username)}`,
+      {
+        method: 'DELETE',
+      }
+    )
+  }
+
   static async getModerators(): Promise<UserAccount[]> {
     return request<UserAccount[]>('/users/?role=moderator')
   }

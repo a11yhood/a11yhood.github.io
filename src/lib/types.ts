@@ -128,6 +128,9 @@ export type UserAccount = {
   createdAt?: string | number
   joinedAt?: string
   lastActive?: string
+  banned?: boolean
+  bannedAt?: string
+  bannedReason?: string
 }
 
 type UserActivityBase = {
