@@ -156,6 +156,7 @@ export function AdminDashboard({ onBack, products, onProductsUpdate, userAccount
           >
             {showBlogEditor ? (
               <BlogPostEditor
+                key={blogEditorPost?.id ?? 'new'}
                 post={blogEditorPost ?? undefined}
                 authorName={userAccount?.username ?? 'Admin'}
                 authorId={userAccount?.id ?? ''}

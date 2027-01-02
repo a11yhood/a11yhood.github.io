@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { BlogPost } from '@/lib/types'
 import { APIService } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,15 @@ type BlogPostEditorProps = {
   onCancel: () => void
 }
 
+const MAX_EXCERPT_LENGTH = 1000
+
+function formatPublishDate(value?: string | number): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toISOString().split('T')[0]
+}
+
 /**
  * BlogPostEditor component for creating and editing blog posts with markdown support
  * Provides split-view editing with live markdown preview, image uploads, and publish controls
@@ -44,13 +53,25 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
     post?.authorNames && post.authorNames.length > 0 ? post.authorNames : [authorName]
   )
   const [newAuthor, setNewAuthor] = useState('')
-  const [publishDate, setPublishDate] = useState(() => {
-    if (post?.publishDate) {
-      const date = new Date(post.publishDate)
-      return date.toISOString().split('T')[0]
-    }
-    return ''
-  })
+  const [publishDate, setPublishDate] = useState(() => formatPublishDate(post?.publishDate))
+
+  // Reset form fields if the target post loads asynchronously or switches to another post
+  useEffect(() => {
+    setTitle(post?.title || '')
+    setContent(post?.content || '')
+    setExcerpt(post?.excerpt || '')
+    setTags(post?.tags?.join(', ') || '')
+    setHeaderImage(post?.headerImage || '')
+    setHeaderImageAlt(post?.headerImageAlt || '')
+    setPublished(post?.published || false)
+    setFeatured(post?.featured || false)
+    setAuthorNames(
+      post?.authorNames && post.authorNames.length > 0 ? post.authorNames : [authorName]
+    )
+    setPublishDate(formatPublishDate(post?.publishDate))
+    setErrors([])
+    setInvalidFields({})
+  }, [post, authorName])
   const headerImageInputRef = useRef<HTMLInputElement>(null)
   const errorSummaryRef = useRef<HTMLDivElement>(null)
   const [imageUrlDialogOpen, setImageUrlDialogOpen] = useState(false)
@@ -180,12 +201,20 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
       validationErrors.push({ id: 'new-author', message: 'At least one author is required.' })
     }
 
+    if (excerpt.length > MAX_EXCERPT_LENGTH) {
+      validationErrors.push({
+        id: 'excerpt',
+        message: `Excerpt must be ${MAX_EXCERPT_LENGTH} characters or fewer.`,
+      })
+    }
+
     if (validationErrors.length > 0) {
       setErrors(validationErrors)
       setInvalidFields({
         title: validationErrors.some((e) => e.id === 'title'),
         content: validationErrors.some((e) => e.id === 'post-content'),
         authors: validationErrors.some((e) => e.id === 'new-author'),
+        excerpt: validationErrors.some((e) => e.id === 'excerpt'),
       })
       setTimeout(() => errorSummaryRef.current?.focus(), 0)
       return
@@ -201,11 +230,11 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
       const parsedPublishDate = publishDate ? toIsoTimestamp(publishDate) : undefined
 
       if (post) {
-        // Update existing post
-        const updated = await APIService.updateBlogPost(post.id, {
+        // Update existing post — only include excerpt if changed to avoid overwriting with stale state
+        const initialExcerpt = post.excerpt || ''
+        const updates: Partial<Omit<BlogPost, 'id' | 'createdAt'>> = {
           title,
           content,
-          excerpt,
           headerImage: headerImage || undefined,
           headerImageAlt: headerImageAlt || undefined,
           slug,
@@ -215,7 +244,11 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
           publishedAt: published && !post.published ? new Date().toISOString() : post.publishedAt,
           authorNames,
           publishDate: parsedPublishDate,
-        })
+        }
+        if (excerpt !== initialExcerpt) {
+          updates.excerpt = excerpt
+        }
+        const updated = await APIService.updateBlogPost(post.id, updates)
 
         if (!updated) {
           notify.error('Failed to update post')
@@ -246,7 +279,13 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
       onSave(savedPost)
     } catch (error) {
       console.error('Failed to save post:', error)
-      notify.error('Failed to save post')
+      const message =
+        error instanceof Error && error.message.trim()
+          ? error.message
+          : 'Failed to save post'
+      setErrors([{ id: 'title', message }])
+      setTimeout(() => errorSummaryRef.current?.focus(), 0)
+      notify.error(message)
     } finally {
       setSaving(false)
     }
@@ -367,13 +406,25 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
                 name="excerpt"
                 autoComplete="off"
                 value={excerpt}
-                onChange={(e) => setExcerpt(e.target.value)}
+                onChange={(e) => {
+                  setExcerpt(e.target.value)
+                  if (e.target.value.length <= MAX_EXCERPT_LENGTH) {
+                    setInvalidFields((prev) => ({ ...prev, excerpt: false }))
+                    setErrors((prev) => prev.filter((err) => err.id !== 'excerpt'))
+                  }
+                }}
                 placeholder="Write a compelling 1-2 sentence summary of your post that will appear in the featured carousel and blog list..."
                 className="mt-1 h-24"
-                aria-describedby="excerpt-help excerpt-count"
+                aria-invalid={invalidFields.excerpt || undefined}
+                aria-describedby={`excerpt-help excerpt-count${invalidFields.excerpt ? ' excerpt-error' : ''}`}
               />
+              {invalidFields.excerpt && (
+                <p id="excerpt-error" className="text-sm text-destructive mt-1">
+                  Excerpt must be {MAX_EXCERPT_LENGTH} characters or fewer.
+                </p>
+              )}
               <p id="excerpt-count" className="text-xs text-muted-foreground mt-1">
-                {excerpt.length} characters (recommended: 100-200)
+                {excerpt.length} / {MAX_EXCERPT_LENGTH} characters (recommended: 100-200)
               </p>
             </div>
 

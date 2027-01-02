@@ -54,6 +54,13 @@ export function AppFooter() {
                 <Bug size={18} weight="fill" aria-hidden="true" />
                 <span>Report a bug</span>
               </a>
+              <span className="text-muted-foreground/50" aria-hidden="true">•</span>
+              <a
+                href="/accessibility"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Accessibility
+              </a>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">
               <span className="font-medium text-muted-foreground"><i>Funded by:</i></span>
