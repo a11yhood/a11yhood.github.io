@@ -15,7 +15,7 @@ import { BlogPostDraftPage } from '@/components/BlogPostDraftPage'
 import { CreateCollectionDialog } from '@/components/CreateCollectionDialog'
 import { AddToCollectionDialog } from '@/components/AddToCollectionDialog'
 import { EditCollectionDialog } from '@/components/EditCollectionDialog'
-import { AboutPage } from '@/components/AboutPage'
+import { AboutPage, PrivacyPage } from '@/components/AboutPage'
 import { AccessibilityPage } from '@/components/AccessibilityPage'
 import { UserSignup } from '@/components/UserSignup'
 import { HomePage } from '@/components/HomePage'
@@ -2189,6 +2189,7 @@ function App() {
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/accessibility" element={<AccessibilityPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/" element={
                 <HomePage
                   products={products}
