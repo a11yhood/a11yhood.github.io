@@ -888,6 +888,11 @@ function App() {
               status,
               message,
             })
+            if (status === 403 && typeof message === 'string' && /suspended/i.test(message)) {
+              showPageError(
+                'Account suspended: your account cannot access signed-in features. Contact create-contact@uw.edu if you believe this is a mistake.'
+              )
+            }
             return
           } else {
             throw err

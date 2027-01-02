@@ -20,5 +20,5 @@ export function AdminUsersPage({ userAccount }: { userAccount: UserAccount | nul
         )
     }
 
-    return <AdminUsersStats currentUserRole={role} />
+    return <AdminUsersStats currentUserRole={role} currentUserId={userAccount?.id} />
 }
