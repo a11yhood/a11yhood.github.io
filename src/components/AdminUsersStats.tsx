@@ -7,7 +7,7 @@
  * - Role management (user, moderator, admin)
  * - Platform-wide statistics dashboard
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,6 +15,16 @@ import { CollapsibleCard } from '@/components/CollapsibleCard'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { UserAccount } from '@/lib/types'
 import { APIService } from '@/lib/api'
@@ -107,6 +117,18 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
   const [loadingUsers, setLoadingUsers] = useState(true)
   const [sortBy, setSortBy] = useState<'contributions' | 'recent' | 'joined'>('contributions')
   const canManageRoles = currentUserRole === 'admin'
+  // Role change awaiting confirmation. The select stays bound to user.role,
+  // so cancelling leaves the previous value in place.
+  const [pendingRoleChange, setPendingRoleChange] = useState<{
+    user: UserWithStats
+    newRole: 'user' | 'moderator' | 'admin'
+  } | null>(null)
+  // The dropdown that opened the dialog; focus returns here on cancel or Escape.
+  const roleTriggerRef = useRef<HTMLSelectElement | null>(null)
+  // Role dropdowns by user id, so focus can be placed on a row after it is re-rendered.
+  const roleSelectRefs = useRef(new Map<string, HTMLSelectElement>())
+  // Set when a confirmed change reloads the table; the reloaded dropdown gets focus.
+  const restoreRoleFocusUserId = useRef<string | null>(null)
 
   const loadUsers = useCallback(async () => {
     setLoadingUsers(true)
@@ -165,7 +187,21 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
     void loadUsers()
   }, [loadUsers])
 
-  const handleRoleChange = async (username: string, newRole: 'user' | 'moderator' | 'admin') => {
+  // loadUsers replaces the table, so the dropdown from a confirmed change is a new element.
+  // Depends on `users` too: a reload can finish without loadingUsers changing value.
+  useEffect(() => {
+    if (loadingUsers) return
+    const userId = restoreRoleFocusUserId.current
+    if (!userId) return
+    restoreRoleFocusUserId.current = null
+    roleSelectRefs.current.get(userId)?.focus()
+  }, [loadingUsers, users])
+
+  const handleRoleChange = async (
+    userId: string,
+    username: string,
+    newRole: 'user' | 'moderator' | 'admin'
+  ) => {
     if (!canManageRoles) {
       notify.error('Only admins can change user roles')
       return
@@ -173,11 +209,13 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
 
     try {
       await APIService.setUserRole(username, newRole)
+      restoreRoleFocusUserId.current = userId
       await loadUsers()
       notify.success(`User role updated to ${newRole}`)
     } catch (error) {
       console.error('Failed to update user role:', error)
       notify.error('Failed to update user role')
+      roleSelectRefs.current.get(userId)?.focus()
     }
   }
 
@@ -421,15 +459,20 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
                       <TableCell>
                         {canManageRoles ? (
                           <select
+                            ref={(element) => {
+                              if (element) roleSelectRefs.current.set(user.id, element)
+                              else roleSelectRefs.current.delete(user.id)
+                            }}
                             className="w-32 rounded-md border border-input bg-background px-2 py-1 text-sm"
                             aria-label={`Role for ${user.username || user.id}`}
                             value={user.role || 'user'}
-                            onChange={(event) =>
-                              handleRoleChange(
-                                user.username || user.id,
-                                event.target.value as 'user' | 'moderator' | 'admin'
-                              )
-                            }
+                            onChange={(event) => {
+                              roleTriggerRef.current = event.currentTarget
+                              setPendingRoleChange({
+                                user,
+                                newRole: event.target.value as 'user' | 'moderator' | 'admin',
+                              })
+                            }}
                           >
                             <option value="user">User</option>
                             <option value="moderator">Moderator</option>
@@ -479,6 +522,49 @@ export function AdminUsersStats({ currentUserRole = 'admin' }: { currentUserRole
           )}
         </div>
       </CollapsibleCard>
+
+      {/* Confirmation for role changes. */}
+      <AlertDialog
+        open={pendingRoleChange !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRoleChange(null)
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            // Take over focus return: a confirmed change restores focus after the table reloads.
+            event.preventDefault()
+            if (restoreRoleFocusUserId.current) return
+            roleTriggerRef.current?.focus()
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Change user role?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingRoleChange && (
+                <>
+                  Change the role of {pendingRoleChange.user.username || pendingRoleChange.user.id} from{' '}
+                  <strong className="capitalize">{pendingRoleChange.user.role || 'user'}</strong> to{' '}
+                  <strong className="capitalize">{pendingRoleChange.newRole}</strong>.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!pendingRoleChange) return
+                const { user, newRole } = pendingRoleChange
+                setPendingRoleChange(null)
+                void handleRoleChange(user.id, user.username || user.id, newRole)
+              }}
+            >
+              Change role
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

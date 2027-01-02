@@ -61,6 +61,13 @@ export function AppFooter() {
               >
                 Accessibility
               </a>
+              <span className="text-muted-foreground/50" aria-hidden="true">•</span>
+              <a
+                href="/privacy"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Privacy policy
+              </a>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">
               <span className="font-medium text-muted-foreground"><i>Funded by:</i></span>
