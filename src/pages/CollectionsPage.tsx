@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { HelpTip } from '@/components/ui/HelpTip'
 import { CollectionsList } from '@/components/CollectionsList'
 import { AddToCollectionDefaults, Collection, Product, UserAccount, UserData } from '@/lib/types'
 import { APIService } from '@/lib/api'
@@ -151,7 +152,21 @@ export function CollectionsPage({
                     <div className="mb-6 flex items-center justify-between">
                         <h1 className="text-3xl font-bold">Collections</h1>
                         <div className="flex items-center gap-2">
-                            <Button variant="outline" onClick={onCreateCollection}>Create Collection</Button>
+                            <div className="inline-flex items-center gap-1">
+                                <Button variant="outline" onClick={onCreateCollection}>Create Collection</Button>
+                                <HelpTip
+                                    label="Help: what are collections?"
+                                    title="What are collections?"
+                                    align="end"
+                                >
+                                    <p>
+                                        Collections let you group related accessibility products (and other collections) together into a curated list.
+                                    </p>
+                                    <p className="mt-1">
+                                        You can keep a collection private or make it public to share with others, and invite collaborators to help maintain it.
+                                    </p>
+                                </HelpTip>
+                            </div>
                             <Button variant="outline" onClick={() => navigate('/')}>
                                 ← Back to Products
                             </Button>
