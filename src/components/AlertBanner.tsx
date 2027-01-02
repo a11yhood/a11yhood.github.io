@@ -23,7 +23,7 @@ export function AlertBanner() {
   const { notifications: all, dismiss } = useNotifications()
   const notifications = all.filter((n) => !n.modalId)
 
-  if (notifications.length === 0) return null
+  const hasNotifications = notifications.length > 0
   const shouldScroll = notifications.length > 2
 
   // Separate by urgency for correct aria-live semantics
@@ -31,30 +31,37 @@ export function AlertBanner() {
   const others = notifications.filter((n) => n.type !== 'error')
 
   return (
-    <section aria-label="Notifications" className="w-full border-b border-border/50 bg-(--color-bg) shadow-sm">
+    // Keep the live-region containers mounted in the DOM so assistive technologies
+    // register them before notifications arrive (matching DialogNotifications).
+    // The "Notifications" region landmark only exists while there is something to read,
+    // so we don't expose an empty landmark; the live regions inside are always mounted.
+    <section
+      aria-label={hasNotifications ? 'Notifications' : undefined}
+      className={
+        hasNotifications
+          ? 'w-full border-b border-border/50 bg-(--color-bg) shadow-sm'
+          : 'sr-only'
+      }
+    >
       <div
         className={cn(
-          'space-y-2 px-4 py-2 sm:px-6',
+          hasNotifications && 'space-y-2 px-4 py-2 sm:px-6',
           shouldScroll && 'max-h-[7.5rem] overflow-y-auto pr-2',
         )}
       >
         {/* Assertive region – errors interrupt the user */}
-        {errors.length > 0 && (
-          <div role="alert" aria-live="assertive" aria-atomic="false" className="space-y-2">
-            {errors.map((n) => (
-              <NotificationItem key={n.id} notification={n} onDismiss={dismiss} variant="banner" />
-            ))}
-          </div>
-        )}
+        <div role="alert" aria-live="assertive" aria-atomic="false" className="space-y-2">
+          {errors.map((n) => (
+            <NotificationItem key={n.id} notification={n} onDismiss={dismiss} variant="banner" />
+          ))}
+        </div>
 
         {/* Polite region – success/info don't interrupt */}
-        {others.length > 0 && (
-          <div role="status" aria-live="polite" aria-atomic="false" className="space-y-2">
-            {others.map((n) => (
-              <NotificationItem key={n.id} notification={n} onDismiss={dismiss} variant="banner" />
-            ))}
-          </div>
-        )}
+        <div role="status" aria-live="polite" aria-atomic="false" className="space-y-2">
+          {others.map((n) => (
+            <NotificationItem key={n.id} notification={n} onDismiss={dismiss} variant="banner" />
+          ))}
+        </div>
       </div>
     </section>
   )

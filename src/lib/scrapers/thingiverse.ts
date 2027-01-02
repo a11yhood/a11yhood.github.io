@@ -10,14 +10,14 @@ export class ThingiverseOAuthManager {
   /**
    * Get Thingiverse OAuth configuration from backend
    */
-  static async getConfig(): Promise<{ accessToken: string; appName: string } | null> {
+  static async getConfig(): Promise<{ hasAccessToken: boolean; appName: string } | null> {
     try {
       // Use APIService to properly handle authentication
       // Note: APIService automatically converts snake_case to camelCase
       const data = await APIService.getOAuthConfig('thingiverse')
       if (data) {
         return {
-          accessToken: data.accessToken || '',
+          hasAccessToken: !!data.hasAccessToken,
           appName: data.appName || 'a11yhood'
         }
       }
@@ -65,7 +65,7 @@ export class ThingiverseOAuthManager {
   static async isAuthorized(): Promise<boolean> {
     try {
       const config = await this.getConfig()
-      return config !== null && config.accessToken.length > 0
+      return !!config?.hasAccessToken
     } catch (error) {
       console.error('[ThingiverseOAuthManager] Error checking authorization:', error)
       return false

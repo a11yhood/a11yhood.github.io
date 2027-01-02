@@ -24,7 +24,8 @@ import { faUniversalAccess } from '@fortawesome/free-solid-svg-icons'
 
 type ProductSubmissionProps = {
   user: UserData | null
-  onSubmit: (product: Omit<Product, 'id' | 'createdAt'>) => void
+  /** May return a promise; reject to keep the dialog open with the user's input intact. */
+  onSubmit: (product: Omit<Product, 'id' | 'createdAt'>) => void | Promise<void>
   onRequestOwnership?: (productSlug: string) => void
   canUploadFile?: boolean
 }
@@ -106,6 +107,7 @@ export const ProductSubmission = forwardRef<ProductSubmissionRef, ProductSubmiss
   const [urlCheckState, setUrlCheckState] = useState<'initial' | 'checking' | 'exists' | 'form'>('initial')
   const [existingProduct, setExistingProduct] = useState<Product | null>(null)
   const [isScrapingUrl, setIsScrapingUrl] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [urlToCheck, setUrlToCheck] = useState('')
 
   const resolveScrapedImageReference = (imageId: unknown): string | undefined => {
@@ -367,8 +369,9 @@ export const ProductSubmission = forwardRef<ProductSubmissionRef, ProductSubmiss
   }
   
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (isSubmitting) return
 
     if (!validateForm()) {
       return
@@ -423,9 +426,16 @@ export const ProductSubmission = forwardRef<ProductSubmissionRef, ProductSubmiss
       stars: normalizedStars,
     }
 
-    onSubmit(productData as Omit<Product, 'id' | 'createdAt'>)
-    setOpen(false)
-    resetForm()
+    setIsSubmitting(true)
+    try {
+      await onSubmit(productData as Omit<Product, 'id' | 'createdAt'>)
+      setOpen(false)
+      resetForm()
+    } catch {
+      // The caller reports the failure; keep the dialog open so the user's input isn't lost.
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   if (!user) {
@@ -580,13 +590,6 @@ export const ProductSubmission = forwardRef<ProductSubmissionRef, ProductSubmiss
                 />
               </div>
             </div>
-          </div>
-        )}
-
-        {urlCheckState === 'checking' && (
-          <div className="flex flex-col items-center justify-center py-8 space-y-4">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-            <p className="text-muted-foreground">Checking database and fetching product details...</p>
           </div>
         )}
 
@@ -786,10 +789,10 @@ export const ProductSubmission = forwardRef<ProductSubmissionRef, ProductSubmiss
               </Button>
               <Button
                 type="submit"
-                disabled={isScrapingUrl}
+                disabled={isScrapingUrl || isSubmitting}
                 onClick={() => setValidationAttempted(true)}
               >
-                Submit Product
+                {isSubmitting ? 'Submitting…' : 'Submit Product'}
               </Button>
             </div>
           </form>

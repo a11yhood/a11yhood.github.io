@@ -237,6 +237,11 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
   const pendingRequests = allRequests.filter(r => r.status === 'pending')
   const reviewedRequests = allRequests.filter(r => r.status !== 'pending')
 
+  // The API doesn't return userName; fall back to the looked-up account.
+  const reviewingLookup = reviewingRequest?.userId ? userLookup[reviewingRequest.userId] : undefined
+  const reviewingRequesterName =
+    reviewingRequest?.userName || reviewingLookup?.displayName || reviewingLookup?.username || 'this user'
+
   return (
     <div>
       <CollapsibleCard
@@ -345,17 +350,19 @@ export function AdminRequestsPanel({ adminId, products = [], canManageRoleReques
             <DialogDescription>
               {reviewAction === 'approve'
                 ? reviewingRequest?.type === 'admin'
-                  ? `Approve ${reviewingRequest?.userName}'s request to become an admin. They will have full control over the platform.`
+                  ? `Approve ${reviewingRequesterName}'s request to become an admin. They will have full control over the platform.`
                   : reviewingRequest?.type === 'moderator'
-                  ? `Approve ${reviewingRequest?.userName}'s request to become a moderator. They will be able to review requests and support the community.`
+                  ? `Approve ${reviewingRequesterName}'s request to become a moderator. They will be able to review requests and support the community.`
                   : reviewingRequest?.type === 'source-domain'
                   ? `Approve this request to add a new source domain. The domain will be added to the allowed sources list.`
                   : reviewingRequest?.type === 'collection-ownership'
-                  ? `Approve ${reviewingRequest?.userName}'s request to become an editor of this collection.`
-                  : `Approve ${reviewingRequest?.userName}'s request to become an editor of this product.`
+                  ? `Approve ${reviewingRequesterName}'s request to become an editor of this collection.`
+                  : reviewingRequest?.type === 'collection-add-product'
+                  ? `Approve ${reviewingRequesterName}'s request to add this product to the collection. They will not become an editor.`
+                  : `Approve ${reviewingRequesterName}'s request to become an editor of this product.`
                 : reviewingRequest?.type === 'source-domain'
                 ? `Reject this source domain request.`
-                : `Reject ${reviewingRequest?.userName}'s request.`
+                : `Reject ${reviewingRequesterName}'s request.`
               }
             </DialogDescription>
           </DialogHeader>

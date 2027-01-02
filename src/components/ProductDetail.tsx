@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { ShareButton } from '@/components/ShareButton'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link as LinkIcon, Trash, Prohibit, CheckCircle, Star } from '@phosphor-icons/react'
@@ -39,6 +40,7 @@ type ProductDetailProps = {
   onCreateCollection?: (collection: CollectionCreateInput) => void
   allTags: string[]
   onDelete?: (productId: string) => void
+  onEditorsChange?: () => void
   onEdit?: (updatedProduct: ProductUpdate) => void
   onToggleBan?: (product: Product, reason?: string) => void
   onEditDiscussion?: (id: string, content: string) => void
@@ -65,6 +67,7 @@ export function ProductDetail({
   onCreateCollection,
   allTags,
   onDelete,
+  onEditorsChange,
   onEdit,
   onToggleBan,
   onEditDiscussion,
@@ -78,6 +81,7 @@ export function ProductDetail({
   const [imageLooksInvisible, setImageLooksInvisible] = useState(false)
   const [localCollections, setLocalCollections] = useState<Collection[]>(userCollections)
   const collectionLoadStartedRef = useRef(false)
+  const collectionRequestRef = useRef(0)
   const resolvedImageUrl = (() => {
     if (product.imageUrl) {
       return product.imageUrl
@@ -105,7 +109,7 @@ export function ProductDetail({
   const productAddDefaults = buildAddToCollectionDefaultsForProducts([product], localCollections)
 
   useEffect(() => {
-    if (import.meta.env.VITE_DEV_MODE !== 'true') return
+    if (!isDevModeEnabled()) return
 
     console.log('[ProductDetail][editor-debug] membership snapshot', {
       productId: product.id,
@@ -169,6 +173,7 @@ export function ProductDetail({
 
   // Load collections function (extracted for reuse)
   const loadCollections = useCallback(async () => {
+    const requestId = ++collectionRequestRef.current
     if (!user?.username?.trim()) return
 
     // Guard against mixed identity state (e.g., stale user vs userAccount) before
@@ -183,6 +188,9 @@ export function ProductDetail({
 
     try {
       const userCollections = await APIService.getUserCollections()
+      // A read started before a save can finish after the post-save refresh.
+      // Only the latest request may replace the displayed membership state.
+      if (requestId !== collectionRequestRef.current) return
       setLocalCollections((current) => {
         // Preserve collections already shown on the page (e.g. public memberships)
         // and overlay fresh authenticated collection data from /collections.
@@ -215,6 +223,7 @@ export function ProductDetail({
   useEffect(() => {
     collectionLoadStartedRef.current = false
     void loadCollections()
+    return () => { collectionRequestRef.current += 1 }
   }, [loadCollections, user])
 
   useEffect(() => {
@@ -482,24 +491,22 @@ export function ProductDetail({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-3 sm:gap-4">
-                <button
-                  type="button"
-                  onClick={handleRequireLogin}
-                  className="hover:opacity-80 transition-opacity"
-                  aria-label="Sign in to rate this product"
-                >
-                  <StarRating value={averageRating} readonly size={24} className="shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRequireLogin}
-                  className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap hover:underline"
-                  aria-label="Sign in to rate this product"
-                >
-                  Rate this product
-                </button>
-              </div>
+              // One button whose accessible name starts with its visible text, so
+              // "Click Rate this product" works with speech input (WCAG 2.5.3).
+              // The stars are decorative here: the average is announced above.
+              <button
+                type="button"
+                onClick={handleRequireLogin}
+                className="group flex items-center gap-3 sm:gap-4"
+              >
+                <span aria-hidden="true" className="shrink-0 transition-opacity group-hover:opacity-80">
+                  <StarRating value={averageRating} readonly size={24} />
+                </span>
+                <span className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap group-hover:underline">
+                  Rate this product{' '}
+                  <span className="sr-only">(sign in required)</span>
+                </span>
+              </button>
             )}
           </div>
 
@@ -546,7 +553,7 @@ export function ProductDetail({
               username={user?.username || null}
               isEditor={isEditorForEditorsCard}
               userAccount={userAccount}
-              onEditorsChange={() => { }}
+              onEditorsChange={onEditorsChange}
               autoOpenRequestForm={autoOpenOwnershipRequest}
             />
           </CollapsibleCard>

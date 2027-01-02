@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import { defineConfig, loadEnv } from "vite";
 import { resolve } from 'path'
 import fs from 'fs'
+import { latestChangelogVersion } from './src/lib/changelogVersion'
 
 const projectRoot = process.env.PROJECT_ROOT || import.meta.dirname
 
@@ -98,6 +99,15 @@ function withApiProxy(target: string) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, projectRoot, '')
 
+  // Never ship the dev sign-in (default admin user) to the live site. Vercel sets
+  // VERCEL_ENV=production for production deployments only.
+  if (
+    process.env.VERCEL_ENV === 'production' &&
+    (process.env.VITE_DEV_MODE === 'true' || env.VITE_DEV_MODE === 'true')
+  ) {
+    throw new Error('VITE_DEV_MODE must not be enabled for a production build')
+  }
+
   // Prefer GitHub tag version in CI builds so the footer tracks releases
   // even when package.json version is omitted.
   const githubRef = process.env.GITHUB_REF || ''
@@ -111,10 +121,21 @@ export default defineConfig(({ mode }) => {
       ? githubRefName
       : githubTagFromRef
 
+  // Vercel builds the `release` branch with no tag, so fall back to the newest
+  // release heading in CHANGELOG.md (kept current by every release PR).
+  let changelogVersion = ''
+  try {
+    changelogVersion =
+      latestChangelogVersion(fs.readFileSync(resolve(projectRoot, 'CHANGELOG.md'), 'utf8')) || ''
+  } catch {
+    // no changelog available; fall through
+  }
+
   const appVersion =
     process.env.VITE_APP_VERSION ||
     githubTag ||
     process.env.npm_package_version ||
+    changelogVersion ||
     'unknown'
   const apiProxyTarget =
     process.env.VITE_API_URL ||

@@ -20,13 +20,14 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Product } from '@/lib/types'
-import { APIService } from '@/lib/api'
-import { RavelryOAuthManager } from '@/lib/scrapers/ravelry-oauth'
-import { ThingiverseOAuthManager } from '@/lib/scrapers/thingiverse'
+import { APIService, type AvailableScraper } from '@/lib/api'
 import { Download, CircleNotch, Pencil, Trash, Play, Clock, Check, Bug, CheckCircle, XCircle, HourglassHigh, DownloadSimple, Gear, Plus } from '@phosphor-icons/react'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { formatSourceLabel } from '@/lib/utils'
 import MarkdownText from '@/components/ui/MarkdownText'
+
+// The search-terms dialog below keeps a list per platform, so it only handles these.
+const SEARCH_TERM_PLATFORMS = ['github', 'thingiverse', 'ravelry']
 
 /** Shape of errors thrown by APIService — only the fields we actually probe. */
 type ApiErrorLike = { status?: number; data?: unknown; message?: unknown }
@@ -55,6 +56,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
   const [lastScrape, _setLastScrape] = useState<number | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [editForm, setEditForm] = useState<Partial<Product>>({})
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
   const [deleteSourceDialog, setDeleteSourceDialog] = useState(false)
   const [sourceToDelete, setSourceToDelete] = useState<string | null>(null)
   const [debugInfo, setDebugInfo] = useState<ScraperDebugInfo[]>([])
@@ -103,6 +105,17 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
       }
     }
     loadSources()
+  }, [])
+
+  // The backend says which sources have a scraper; other approved websites just hold products.
+  const [scrapers, setScrapers] = useState<AvailableScraper[]>([])
+  useEffect(() => {
+    APIService.getAvailableScrapers()
+      .then(setScrapers)
+      .catch(error => {
+        console.error('[ScraperManager] Failed to load available scrapers:', error)
+        setScrapers([])
+      })
   }, [])
 
   const allSources = useMemo(() => {
@@ -162,9 +175,17 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
     setScraping(true)
     setShowDebug(true)
     
-    // Determine which sources to scrape - use known sources from backend
-    const scrapableSources = knownSources.filter(s => s.toLowerCase() !== 'user-submitted')
-    const sourcesToRun = specificSource ? [specificSource] : scrapableSources
+    // Re-read scraper status so a token authorized since page load counts.
+    let currentScrapers = scrapers
+    try {
+      currentScrapers = await APIService.getAvailableScrapers()
+      setScrapers(currentScrapers)
+    } catch (error) {
+      console.error('[ScraperManager] Could not refresh scraper status:', error)
+    }
+
+    // Determine which sources to scrape
+    const sourcesToRun = specificSource ? [specificSource] : currentScrapers.map(s => s.name.toLowerCase())
     
     const initialDebugInfo: ScraperDebugInfo[] = sourcesToRun.map(source => ({
       source,
@@ -197,30 +218,10 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
           ))
           
           try {
-            // If running Ravelry, ensure token/config is present and re-saved to backend
-            if (source === 'ravelry') {
-              console.log('[ScraperManager] Ravelry scraper: ensuring token is saved to backend...')
-              const tokenSaved = await RavelryOAuthManager.ensureTokenSaved()
-              if (!tokenSaved) {
-                throw new Error('Ravelry token not found. Please authorize in admin settings.')
-              }
-              console.log('[ScraperManager] Ravelry token confirmed and re-synced with backend')
-            }
-
-            // If running Thingiverse, ensure token/config exists and heal backend
-            if (source === 'thingiverse') {
-              console.log('[ScraperManager] Thingiverse scraper: checking token/config...')
-              const config = await ThingiverseOAuthManager.getConfig()
-              if (!config?.accessToken) {
-                throw new Error('Thingiverse token not found. Please authorize in admin settings.')
-              }
-              try {
-                await ThingiverseOAuthManager.saveConfig(config)
-                console.log('[ScraperManager] Thingiverse token confirmed and re-synced with backend')
-              } catch (err) {
-                console.error('[ScraperManager] Thingiverse token re-save failed:', err)
-                throw new Error('Thingiverse token could not be saved. Please re-authorize in admin settings.')
-              }
+            // The backend holds the tokens; check it has one before starting a run
+            const scraper = currentScrapers.find(s => s.name.toLowerCase() === source)
+            if (scraper?.requiresOauth && !scraper.isAuthorized) {
+              throw new Error(`${scraper.label} token not found. Please authorize in admin settings.`)
             }
 
             // Call backend API to trigger scraper (backend will get tokens from database)
@@ -345,25 +346,37 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
    * Handle product edit save
    * Updates product and tracks who made the edit with timestamp
    */
-  const handleSaveEdit = () => {
-    if (!editingProduct) return
-    
-    // Update the product with admin metadata
-    const updatedProducts = products.map(p => 
-      p.id === editingProduct.id 
-        ? { 
-            ...p, 
-            ...editForm,
-            lastEditedAt: Date.now(), // Track when edit occurred
-            lastEditedBy: 'admin', // Track that admin made the edit
-          }
-        : p
-    )
-    
-    onProductsUpdate(updatedProducts)
-    setEditingProduct(null)
-    setEditForm({})
-    notify.success('Product updated successfully')
+  const handleSaveEdit = async () => {
+    if (!editingProduct || isSavingEdit) return
+
+    setIsSavingEdit(true)
+    try {
+      // Persist first; only update local state and close once the backend accepted the edit.
+      const saved = await APIService.updateProduct(editingProduct.id, editForm, currentUserId)
+
+      const updatedProducts = products.map(p =>
+        p.id === editingProduct.id
+          ? {
+              ...p,
+              ...editForm,
+              ...(saved ?? {}),
+              lastEditedAt: Date.now(), // Track when edit occurred
+              lastEditedBy: 'admin', // Track that admin made the edit
+            }
+          : p
+      )
+
+      onProductsUpdate(updatedProducts)
+      setEditingProduct(null)
+      setEditForm({})
+      notify.success('Product updated successfully')
+    } catch (error) {
+      console.error('[ScraperManager.handleSaveEdit] Failed to update product:', error)
+      const errorMessage = error instanceof Error ? error.message : String(error)
+      notify.error(`Failed to update product: ${errorMessage}`)
+    } finally {
+      setIsSavingEdit(false)
+    }
   }
 
   const handleDeleteProduct = async (productId: string) => {
@@ -613,11 +626,11 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
             <div className="flex flex-col gap-3">
               <p className="text-sm font-medium">Run Individual Scrapers:</p>
               <div className="flex flex-wrap gap-2">
-                {knownSources
-                  .filter(source => source.toLowerCase() !== 'user-submitted')
-                  .map(source => {
+                {scrapers
+                  .map(scraper => {
+                    const source = scraper.name
                     const sourceLower = source.toLowerCase()
-                    const hasSearchTerms = ['github', 'thingiverse', 'ravelry'].includes(sourceLower)
+                    const hasSearchTerms = scraper.hasSearchTerms && SEARCH_TERM_PLATFORMS.includes(sourceLower)
                     
                     return (
                       <div key={source} className="flex gap-1">
@@ -629,7 +642,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
                           className="flex items-center gap-2"
                         >
                           <Play size={16} />
-                          {formatSourceLabel(source)}
+                          {scraper.label}
                         </Button>
                         <Button
                           variant="ghost"
@@ -1093,81 +1106,74 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
                 }
                 
                 try {
-                  if (sourceToDelete === 'User-Submitted') {
-                    const isSystemOwned = (product: { createdBy?: string; submittedBy?: string }) =>
-                      product.createdBy === 'system' || product.submittedBy === 'system'
+                  const normalizeSource = (value: string) => value.replace(/^scraped-/, '').trim().toLowerCase()
+                  const normalizedSourceToDelete = normalizeSource(sourceToDelete || '')
+                  const productsToDelete = products.filter(
+                    p => typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete,
+                  )
+                  const count = productsToDelete.length
 
-                    const productsToDelete = products.filter(p => !isSystemOwned(p))
-                    
-                    await Promise.all(
-                      productsToDelete.map(p => APIService.deleteProduct(p.id))
-                    )
-                    
-                    const updatedProducts = products.filter(isSystemOwned)
-                    onProductsUpdate(updatedProducts)
-                    notify.success('Deleted products from selected source')
-                  } else {
-                    const normalizeSource = (value: string) => value.replace(/^scraped-/, '').trim().toLowerCase()
-                    const normalizedSourceToDelete = normalizeSource(sourceToDelete || '')
-                    const productsToDelete = products.filter(
-                      p => typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete,
-                    )
-                    const count = productsToDelete.length
+                  console.log(`[ScraperManager] Deleting ${count} currently loaded products from source: ${sourceToDelete}`)
+                  
+                  try {
+                    const result = await APIService.deleteProductsBySource(sourceToDelete, { includeBanned: true })
+                    console.log(`[ScraperManager] ✅ Bulk delete SUCCESS - Backend deleted ${result.deletedCount} products, reloading all products...`)
 
-                    console.log(`[ScraperManager] Deleting ${count} currently loaded products from source: ${sourceToDelete}`)
+                    if (result.deletedCount === 0 && count > 0) {
+                      // The backend matched nothing even though matching products are loaded.
+                      // Don't claim success, and don't change the list.
+                      notify.error('No products were deleted. Please refresh and try again.')
+                      setDeleteSourceDialog(false)
+                      setSourceToDelete(null)
+                      return
+                    }
+                    
+                    // Reload ALL products from backend to reflect the deletion
+                    // The backend deleted everything, but we only had a paginated subset
+                    try {
+                      const allProducts = await APIService.getAllProducts({ includeBanned: true })
+                      onProductsUpdate(allProducts)
+                      notify.success('Deleted products from selected source')
+                    } catch (reloadError) {
+                      console.warn('[ScraperManager] Failed to reload products, using local filter:', reloadError)
+                      // Fallback: filter locally if reload fails
+                      const updatedProducts = products.filter(
+                        p => !(typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete),
+                      )
+                      onProductsUpdate(updatedProducts)
+                      notify.success('Deleted products from selected source')
+                    }
+                  } catch (apiError) {
+                    console.error('[ScraperManager] API deleteProductsBySource FAILED, falling back to filter-based bulk delete')
+                    console.error('Error details:', apiError)
+                    console.error('Error message:', apiError instanceof Error ? apiError.message : String(apiError))
+
+                    // Use the new filter-based bulk delete: pass source filter directly to backend
+                    // The backend will find and delete all products matching this source without needing IDs
+                    console.log(`[ScraperManager] Fallback: using filter-based bulk delete for source: ${sourceToDelete}`)
                     
                     try {
-                      const result = await APIService.deleteProductsBySource(sourceToDelete)
-                      console.log(`[ScraperManager] ✅ Bulk delete SUCCESS - Backend deleted ${result.deletedCount} products, reloading all products...`)
-                      
-                      // Reload ALL products from backend to reflect the deletion
-                      // The backend deleted everything, but we only had a paginated subset
+                      const result = await APIService.deleteProductsByFilters({
+                        source: sourceToDelete || '',
+                        includeBanned: true
+                      })
+                      console.log(`[ScraperManager] ✅ Fallback filter-based delete complete: ${result.deletedCount} products deleted from source: ${sourceToDelete}`)
+
+                      // Reload all products from backend to reflect the deletion
                       try {
                         const allProducts = await APIService.getAllProducts({ includeBanned: true })
                         onProductsUpdate(allProducts)
-                        notify.success('Deleted products from selected source')
                       } catch (reloadError) {
-                        console.warn('[ScraperManager] Failed to reload products, using local filter:', reloadError)
-                        // Fallback: filter locally if reload fails
+                        console.warn('[ScraperManager] Failed to reload products after fallback delete, using local filter:', reloadError)
                         const updatedProducts = products.filter(
                           p => !(typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete),
                         )
                         onProductsUpdate(updatedProducts)
-                        notify.success('Deleted products from selected source')
                       }
-                    } catch (apiError) {
-                      console.error('[ScraperManager] API deleteProductsBySource FAILED, falling back to filter-based bulk delete')
-                      console.error('Error details:', apiError)
-                      console.error('Error message:', apiError instanceof Error ? apiError.message : String(apiError))
-                      console.error('Full error object:', JSON.stringify(apiError, null, 2))
-
-                      // Use the new filter-based bulk delete: pass source filter directly to backend
-                      // The backend will find and delete all products matching this source without needing IDs
-                      console.log(`[ScraperManager] Fallback: using filter-based bulk delete for source: ${sourceToDelete}`)
-                      
-                      try {
-                        const result = await APIService.deleteProductsByFilters({
-                          source: sourceToDelete || '',
-                          includeBanned: true
-                        })
-                        console.log(`[ScraperManager] ✅ Fallback filter-based delete complete: ${result.deletedCount} products deleted from source: ${sourceToDelete}`)
-
-                        // Reload all products from backend to reflect the deletion
-                        try {
-                          const allProducts = await APIService.getAllProducts({ includeBanned: true })
-                          onProductsUpdate(allProducts)
-                        } catch (reloadError) {
-                          console.warn('[ScraperManager] Failed to reload products after fallback delete, using local filter:', reloadError)
-                          const updatedProducts = products.filter(
-                            p => !(typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete),
-                          )
-                          onProductsUpdate(updatedProducts)
-                        }
-                        notify.success('Deleted products from selected source')
-                      } catch (filterError) {
-                        console.error('[ScraperManager] ❌ Fallback filter-based delete also failed:', filterError)
-                        throw filterError
-                      }
+                      notify.success('Deleted products from selected source')
+                    } catch (filterError) {
+                      console.error('[ScraperManager] ❌ Fallback filter-based delete also failed:', filterError)
+                      throw filterError
                     }
                   }
                   setDeleteSourceDialog(false)
@@ -1248,11 +1254,11 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingProduct(null)}>
+            <Button variant="outline" onClick={() => setEditingProduct(null)} disabled={isSavingEdit}>
               Cancel
             </Button>
-            <Button onClick={handleSaveEdit}>
-              Save Changes
+            <Button onClick={handleSaveEdit} disabled={isSavingEdit}>
+              {isSavingEdit ? 'Saving…' : 'Save Changes'}
             </Button>
           </DialogFooter>
         </DialogContent>

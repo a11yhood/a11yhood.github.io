@@ -9,14 +9,14 @@ export class GitHubOAuthManager {
   /**
    * Get GitHub OAuth configuration from backend
    */
-  static async getConfig(): Promise<{ accessToken: string; appName: string } | null> {
+  static async getConfig(): Promise<{ hasAccessToken: boolean; appName: string } | null> {
     try {
       // Use APIService to properly handle authentication
       // Note: APIService automatically converts snake_case to camelCase
       const data = await APIService.getOAuthConfig('github')
       if (data) {
         return {
-          accessToken: data.accessToken || '',
+          hasAccessToken: !!data.hasAccessToken,
           appName: data.appName || 'a11yhood'
         }
       }
@@ -64,7 +64,7 @@ export class GitHubOAuthManager {
   static async isAuthorized(): Promise<boolean> {
     try {
       const config = await this.getConfig()
-      return config !== null && config.accessToken.length > 0
+      return !!config?.hasAccessToken
     } catch (error) {
       console.error('[GitHubOAuthManager] Error checking authorization:', error)
       return false

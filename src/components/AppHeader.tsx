@@ -1,3 +1,4 @@
+import { isDevModeEnabled } from '@/lib/devMode'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -44,7 +45,7 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
   const { notify } = useNotifications()
   const navigate = useNavigate()
   const location = useLocation()
-  const devMode = import.meta.env.VITE_DEV_MODE === 'true'
+  const devMode = isDevModeEnabled()
   const canAccessAdmin = (userAccount?.role === 'admin' || userAccount?.role === 'moderator')
   const [requestSource, setRequestSource] = useState<{ domain: string; url?: string; message?: string } | null>(null)
   const productSubmissionRef = useRef<ProductSubmissionRef>(null)
@@ -97,30 +98,33 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
               to="/"
               className="no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded flex items-center flex-shrink-0"
               aria-label="a11yhood home"
+              aria-current={location.pathname === '/' ? 'page' : undefined}
             >
               <img src={logoImage} alt="" aria-hidden="true" className="h-[18px] w-auto flex-shrink-0" />
             </Link>
             <Link
               to="/about"
+              aria-current={location.pathname.startsWith('/about') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/about') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <FileText size={18} />
-              <span className="hidden sm:inline">About</span>
+              <FileText size={18} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">About</span>
             </Link>
             <Link
               to="/blog"
+              aria-current={location.pathname.startsWith('/blog') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/blog') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <FontAwesomeIcon icon={faNewspaper} className="w-[18px] h-[18px]" />
-              <span className="hidden sm:inline">Blog</span>
+              <FontAwesomeIcon icon={faNewspaper} className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Blog</span>
             </Link>
           </div>
 
@@ -134,26 +138,27 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
             )}
             <Link
               to="/collections"
+              aria-current={location.pathname.startsWith('/collections') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/collections') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <FontAwesomeIcon icon={faLayerGroup} className="w-[18px] h-[18px]" />
-              <span className="hidden sm:inline">Collections</span>
+              <FontAwesomeIcon icon={faLayerGroup} className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Collections</span>
             </Link>
             <Link
               to="/products"
+              aria-current={location.pathname.startsWith('/products') ? 'page' : undefined}
               className={`no-underline flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 location.pathname.startsWith('/products') 
                   ? 'bg-primary text-primary-foreground' 
                   : 'hover:bg-accent hover:text-accent-foreground'
               }`}
-              aria-label="Products"
             >
-              <MagnifyingGlass size={18} />
-              <span className="hidden sm:inline">Products</span>
+              <MagnifyingGlass size={18} aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Products</span>
             </Link>
             {user ? (
               <div className="flex items-center gap-3">
@@ -201,6 +206,8 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
                     } else {
                       notify.error(errorMessage || 'Failed to submit product')
                     }
+                    // Already reported above; rethrow so the dialog stays open with the user's input.
+                    throw error
                   }
                 }} />
                 <DropdownMenu>
@@ -209,9 +216,12 @@ export function AppHeader({ user, userAccount, pendingRequestsCount, onLogin, on
                       variant="ghost"
                       size="sm"
                       className="flex items-center gap-2"
-                      aria-label="User menu"
+                      // The name starts with the username the button shows (WCAG 2.5.3 Label in Name),
+                      // so a voice control user can say "click <username>". It was "User menu", which
+                      // did not include the visible text. See #73.
+                      aria-label={`${userAccount?.username || user.username}, user menu`}
                     >
-                      <UserCircle size={18} />
+                      <UserCircle size={18} aria-hidden="true" />
                       <span className="hidden sm:inline">{userAccount?.username || user.username}</span>
                     </Button>
                   </DropdownMenuTrigger>

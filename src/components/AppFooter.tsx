@@ -26,7 +26,7 @@ export function AppFooter() {
       <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="text-center space-y-3">
           <nav aria-label="Footer links">
-            <div className="flex items-center justify-center gap-6 text-sm">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
               <a
                 href="https://github.com/a11yhood"
                 target="_blank"
@@ -53,6 +53,13 @@ export function AppFooter() {
               >
                 <Bug size={18} weight="fill" aria-hidden="true" />
                 <span>Report a bug</span>
+              </a>
+              <span className="text-muted-foreground/50" aria-hidden="true">•</span>
+              <a
+                href="/accessibility"
+                className="text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Accessibility
               </a>
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm">

@@ -1,9 +1,12 @@
 /**
  * StarRating component - displays and captures star ratings.
  * 
- * Accessibility: Uses radiogroup role with proper ARIA labels.
- * Each star has descriptive label ("1 star", "2 stars", etc.) for screen readers.
- * Supports keyboard interaction (Enter/Space to select rating).
+ * Accessibility: Interactive mode is a radiogroup of native buttons, each
+ * named "Rate 1 star", "Rate 2 stars", etc., so speech input (e.g. macOS
+ * Voice Control) can target them and Enter/Space select a rating.
+ * Read-only mode is a single image ("Rated 3.5 out of 5 stars") with no
+ * radio roles, so it is never announced or offered as an operable control
+ * and can sit inside another button without nesting interactive roles.
  * Half-star display uses CSS overflow technique for precise visual feedback.
  */
 import { Star } from '@phosphor-icons/react'
@@ -55,6 +58,10 @@ export function StarRating({
   }
 
   const displayValue = hoverValue || value
+  const isReadonly = readonly || !onChange
+  const readonlyLabel = value > 0
+    ? `Rated ${Number(value.toFixed(1))} out of 5 stars`
+    : 'Not yet rated'
 
   /**
    * Calculate star fill state (full, half, or empty).
@@ -77,9 +84,9 @@ export function StarRating({
       )}
       <div
         className="flex items-center gap-0.5"
-        role="radiogroup"
-        aria-label={readonly ? "Product rating" : "Rate this product"}
-        onMouseLeave={() => !readonly && setHoverValue(0)}
+        role={isReadonly ? 'img' : 'radiogroup'}
+        aria-label={isReadonly ? readonlyLabel : 'Rate this product'}
+        onMouseLeave={() => !isReadonly && setHoverValue(0)}
       >
         {[1, 2, 3, 4, 5].map((rating) => {
           const fillType = getStarFill(rating)
@@ -110,15 +117,9 @@ export function StarRating({
             />
           )
 
-          if (readonly || !onChange) {
+          if (isReadonly) {
             return (
-              <span 
-                key={rating} 
-                role="radio"
-                aria-checked={value === rating}
-                aria-label={`${rating} stars`}
-                className="inline-flex cursor-default"
-              >
+              <span key={rating} aria-hidden="true" className="inline-flex cursor-default">
                 {star}
               </span>
             )
@@ -130,7 +131,7 @@ export function StarRating({
               type="button"
               role="radio"
               aria-checked={value === rating}
-              aria-label={`Rate ${rating} stars`}
+              aria-label={`Rate ${rating} ${rating === 1 ? 'star' : 'stars'}`}
               onClick={() => handleClick(rating)}
               onKeyDown={(e) => handleKeyDown(e, rating)}
               onMouseEnter={() => setHoverValue(rating)}

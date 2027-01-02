@@ -42,6 +42,33 @@ describe('ProductFilters', () => {
     expect(mockProps.onTagToggle).toHaveBeenCalledWith('accessibility')
   })
 
+  it('keeps focus on a tag switch after activating it', () => {
+    const { rerender } = render(<ProductFilters {...mockProps} />)
+
+    const accessibilityTag = screen.getByRole('switch', { name: 'accessibility' })
+    accessibilityTag.focus()
+    fireEvent.click(accessibilityTag)
+
+    // Parent updates selectedTags; the tag moves from "Available tags" to "Active tags"
+    rerender(<ProductFilters {...mockProps} selectedTags={['accessibility']} />)
+
+    expect(screen.getByRole('switch', { name: 'accessibility' })).toHaveFocus()
+  })
+
+  it('does not move focus to a clicked tag on a later unrelated change', () => {
+    const { rerender } = render(<ProductFilters {...mockProps} />)
+
+    // Parent does not update selectedTags for this click
+    fireEvent.click(screen.getByRole('switch', { name: 'accessibility' }))
+    rerender(<ProductFilters {...mockProps} />)
+
+    const grip = screen.getByRole('switch', { name: 'grip' })
+    grip.focus()
+    rerender(<ProductFilters {...mockProps} selectedTags={['software']} />)
+
+    expect(grip).toHaveFocus()
+  })
+
   it('should show clear filters button when tag filters are active', () => {
     const propsWithFilters = {
       ...mockProps,

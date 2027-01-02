@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { injectMeta, safeDecode, stripMarkdown } from '@/lib/socialMetaCore'
+import { injectMeta, renderMetaTags, safeDecode, stripMarkdown } from '@/lib/socialMetaCore'
 import { resolveSocialMeta, FetchJson } from '@/lib/socialMetaRoutes'
 
 const API = 'https://api.example.com'
@@ -14,6 +14,30 @@ describe('stripMarkdown', () => {
     expect(stripMarkdown('# Heading\n- screen-reader e-mail snake_case')).toBe(
       'Heading screen-reader e-mail snake_case'
     )
+  })
+
+  it('keeps underscores inside words instead of treating them as emphasis', () => {
+    expect(stripMarkdown('my_var_name and file_name_here')).toBe('my_var_name and file_name_here')
+  })
+
+  it('still strips underscore emphasis at word boundaries', () => {
+    expect(stripMarkdown('_italic_ and __bold__')).toBe('italic and bold')
+    expect(stripMarkdown('(_x_)')).toBe('(x)')
+  })
+
+  it('keeps underscores that touch a letter or digit on one side', () => {
+    expect(stripMarkdown('a_b_')).toBe('a_b_')
+    expect(stripMarkdown('_a_b')).toBe('_a_b')
+  })
+
+  it('keeps doubled intraword underscores intact', () => {
+    expect(stripMarkdown('my__var__name')).toBe('my__var__name')
+  })
+
+  it('strips underscore emphasis that sits next to other inline markup', () => {
+    expect(stripMarkdown('**bold**_italic_')).toBe('bolditalic')
+    expect(stripMarkdown('_italic_**bold**')).toBe('italicbold')
+    expect(stripMarkdown('[link](https://example.com)_italic_')).toBe('linkitalic')
   })
 })
 
@@ -46,6 +70,22 @@ describe('injectMeta', () => {
     expect(out).toContain('content="desc &amp; more"')
     expect(out).toContain('name="twitter:card" content="summary_large_image"')
     expect(out).not.toContain('content="old"')
+  })
+
+  it.each(['$&', '$`', "$'", '$$', '$1'])('inserts %s literally', (sequence) => {
+    const value = `before ${sequence} after`
+    const meta = {
+      title: value,
+      description: value,
+      image: 'https://a11yhood.example/img.png',
+      url: 'https://a11yhood.example/products',
+      type: 'website' as const,
+    }
+    const out = injectMeta(html, meta)
+
+    expect(out).toContain(renderMetaTags(meta))
+    expect(out.match(/<\/head>/g)).toHaveLength(1)
+    expect(out.match(/<body>/g)).toHaveLength(1)
   })
 })
 

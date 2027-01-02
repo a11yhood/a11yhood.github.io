@@ -88,7 +88,7 @@ export function ProductUrls({ productId, isEditor, onUrlsChange }: ProductUrlsPr
 
   return (
     <div className="space-y-4">
-      {error && <div className="text-sm text-red-600">{error}</div>}
+      {error && <div role="alert" className="text-sm text-red-600">{error}</div>}
 
       {/* URL List */}
       {urls.length > 0 && (
