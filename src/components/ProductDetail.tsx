@@ -491,24 +491,22 @@ export function ProductDetail({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-3 sm:gap-4">
-                <button
-                  type="button"
-                  onClick={handleRequireLogin}
-                  className="hover:opacity-80 transition-opacity"
-                  aria-label="Sign in to rate this product"
-                >
-                  <StarRating value={averageRating} readonly size={24} className="shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRequireLogin}
-                  className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap hover:underline"
-                  aria-label="Sign in to rate this product"
-                >
-                  Rate this product
-                </button>
-              </div>
+              // One button whose accessible name starts with its visible text, so
+              // "Click Rate this product" works with speech input (WCAG 2.5.3).
+              // The stars are decorative here: the average is announced above.
+              <button
+                type="button"
+                onClick={handleRequireLogin}
+                className="group flex items-center gap-3 sm:gap-4"
+              >
+                <span aria-hidden="true" className="shrink-0 transition-opacity group-hover:opacity-80">
+                  <StarRating value={averageRating} readonly size={24} />
+                </span>
+                <span className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap group-hover:underline">
+                  Rate this product{' '}
+                  <span className="sr-only">(sign in required)</span>
+                </span>
+              </button>
             )}
           </div>
 

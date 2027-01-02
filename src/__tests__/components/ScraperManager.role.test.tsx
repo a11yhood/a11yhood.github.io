@@ -90,7 +90,7 @@ describe('ScraperManager source bulk delete', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => {
-      expect(bulkDeleteSpy).toHaveBeenCalledWith('AbleData')
+      expect(bulkDeleteSpy).toHaveBeenCalledWith('AbleData', { includeBanned: true })
     })
     expect(deleteProductSpy).not.toHaveBeenCalled()
   })

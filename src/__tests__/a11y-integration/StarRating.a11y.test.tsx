@@ -87,7 +87,7 @@ describeWithBackend('StarRating Accessibility Tests', () => {
     expect(radios).toHaveLength(5)
 
     radios.forEach((radio, index) => {
-      expect(radio).toHaveAttribute('aria-label', `Rate ${index + 1} stars`)
+      expect(radio).toHaveAttribute('aria-label', `Rate ${index + 1} ${index === 0 ? 'star' : 'stars'}`)
     })
   })
 
@@ -128,8 +128,8 @@ describeWithBackend('StarRating Accessibility Tests', () => {
 
     render(<StarRating value={currentValue} readonly />)
 
-    const radios = screen.getAllByRole('radio')
-    expect(radios).toHaveLength(5)
+    expect(screen.getByRole('img', { name: /out of 5 stars|Not yet rated/ })).toBeInTheDocument()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
   })
 
   it('should handle half-star ratings', () => {

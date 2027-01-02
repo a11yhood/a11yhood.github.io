@@ -1,4 +1,4 @@
-import { useId, useRef, useEffect } from 'react'
+import { useId, useRef, useEffect, useState } from 'react'
 import { CaretDown, CaretRight } from '@phosphor-icons/react'
 import clsx from 'clsx'
 
@@ -33,6 +33,9 @@ export function CollapsibleCard({
 }: CollapsibleCardProps) {
   const contentId = useId()
   const detailsRef = useRef<HTMLDetailsElement>(null)
+  // Track the toggle state in React so the caret re-renders in uncontrolled mode too.
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
+  const isOpen = open ?? uncontrolledOpen
 
   useEffect(() => {
     if (typeof open === 'boolean' && detailsRef.current) {
@@ -52,8 +55,12 @@ export function CollapsibleCard({
     >
       <details
         ref={detailsRef}
-        open={open === undefined ? defaultOpen : open}
-        onToggle={(e) => onOpenChange?.((e.currentTarget as HTMLDetailsElement).open)}
+        open={isOpen}
+        onToggle={(e) => {
+          const nextOpen = (e.currentTarget as HTMLDetailsElement).open
+          setUncontrolledOpen(nextOpen)
+          onOpenChange?.(nextOpen)
+        }}
       >
         <summary
           data-slot="card-header"
@@ -79,7 +86,7 @@ export function CollapsibleCard({
               data-slot="card-action"
               className="inline-flex items-center justify-center size-9 rounded-md pointer-events-none"
             >
-              {(detailsRef.current?.open ?? defaultOpen) ? (
+              {isOpen ? (
                 <CaretDown size={18} />
               ) : (
                 <CaretRight size={18} />

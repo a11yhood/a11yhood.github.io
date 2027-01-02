@@ -308,9 +308,15 @@ export function DiscussionSection({
     if (!messageContent.trim() || !user) return
 
     setIsSubmitting(true)
-    await onDiscuss(messageContent.trim(), undefined)
-    setMessageContent('')
-    setIsSubmitting(false)
+    try {
+      await onDiscuss(messageContent.trim(), undefined)
+      setMessageContent('')
+    } catch (error) {
+      // Keep the draft so the user can retry; the caller is responsible for surfacing the error.
+      console.error('Failed to post discussion:', error)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleReply = async (parentId: string) => {
@@ -318,10 +324,16 @@ export function DiscussionSection({
     if (!content || !user) return
 
     setIsSubmitting(true)
-    await onDiscuss(content, parentId)
-    setReplyContent((prev) => ({ ...prev, [parentId]: '' }))
-    setReplyingTo(null)
-    setIsSubmitting(false)
+    try {
+      await onDiscuss(content, parentId)
+      setReplyContent((prev) => ({ ...prev, [parentId]: '' }))
+      setReplyingTo(null)
+    } catch (error) {
+      // Keep the draft and the open reply box so the user can retry.
+      console.error('Failed to post reply:', error)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const topLevelDiscussions = discussions.filter((d) => !d.parentId)

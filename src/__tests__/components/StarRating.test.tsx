@@ -36,13 +36,33 @@ describe('StarRating', () => {
     expect(onChange).toHaveBeenCalledWith(0)
   })
 
-  it('should show read-only state', () => {
+  it('should show read-only state as a single labelled image, not radios', () => {
     render(<StarRating value={3} readonly />)
-    
-    const stars = screen.getAllByRole('radio')
-    expect(stars).toHaveLength(5)
-    const buttons = screen.queryAllByRole('button')
-    expect(buttons).toHaveLength(0)
+
+    expect(screen.getByRole('img', { name: 'Rated 3 out of 5 stars' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('should treat a rating without onChange as read-only', () => {
+    render(<StarRating value={4} />)
+
+    expect(screen.getByRole('img', { name: 'Rated 4 out of 5 stars' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+  })
+
+  it('should round fractional read-only ratings to one decimal in the label', () => {
+    render(<StarRating value={3.6666} readonly />)
+
+    expect(screen.getByRole('img', { name: 'Rated 3.7 out of 5 stars' })).toBeInTheDocument()
+  })
+
+  it('should use singular "star" for a one-star choice', () => {
+    render(<StarRating value={0} onChange={vi.fn()} />)
+
+    expect(screen.getByRole('radio', { name: 'Rate 1 star' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Rate 2 stars' })).toBeInTheDocument()
   })
 
   it('should handle hover state for interactive rating', () => {
@@ -63,9 +83,8 @@ describe('StarRating', () => {
 
   it('should handle zero rating', () => {
     render(<StarRating value={0} readonly />)
-    
-    const stars = screen.getAllByRole('radio')
-    expect(stars).toHaveLength(5)
+
+    expect(screen.getByRole('img', { name: 'Not yet rated' })).toBeInTheDocument()
   })
 
   it('should handle keyboard navigation', () => {

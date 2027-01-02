@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader, CardDescription, CardContent, CardTitle } from '@/components/ui/card'
-import { ArrowLeft, FolderOpen, Lock, LockOpen, Plus, Trash, Pencil } from '@phosphor-icons/react'
+import { ArrowLeft, FolderOpen, Lock, LockOpen, MagnifyingGlass, Plus, Trash, Pencil, X } from '@phosphor-icons/react'
 import { ProductCard } from '@/components/ProductCard'
 import { ProductFilterTag } from '@/components/ProductFilterTag'
 import { formatDistanceToNow } from 'date-fns'
@@ -64,6 +64,11 @@ export function CollectionDetail({
   const [isAddingCollaborator, setIsAddingCollaborator] = useState(false)
   const [removingCollaboratorId, setRemovingCollaboratorId] = useState<string | null>(null)
   const [requestReason, setRequestReason] = useState('')
+  const [addProductRef, setAddProductRef] = useState('')
+  const [addProductError, setAddProductError] = useState('')
+  const [isSubmittingAddProduct, setIsSubmittingAddProduct] = useState(false)
+  const [collectionSearchQuery, setCollectionSearchQuery] = useState('')
+  const collectionSearchInputRef = useRef<HTMLInputElement>(null)
   const [isSubmittingCollaboratorRequest, setIsSubmittingCollaboratorRequest] = useState(false)
   const [hasPendingCollaboratorRequest, setHasPendingCollaboratorRequest] = useState(false)
   const [collaboratorError, setCollaboratorError] = useState<string>('')
@@ -209,6 +214,24 @@ export function CollectionDetail({
   const collectionProducts = useMemo(() => {
     return resolveCollectionProducts(collection, collections, allProductsForResolution)
   }, [collection, collections, allProductsForResolution])
+
+  // Reset search query when navigating between collections
+  useEffect(() => {
+    setCollectionSearchQuery('')
+  }, [collection.id])
+
+  const normalizedSearchQuery = collectionSearchQuery.trim().toLowerCase()
+  const filteredCollectionProducts = useMemo(() => {
+    if (!normalizedSearchQuery) {
+      return collectionProducts
+    }
+    return collectionProducts.filter((product) => {
+      const nameMatch = product.name?.toLowerCase().includes(normalizedSearchQuery)
+      const tagMatch = product.tags?.some((tag) => tag.toLowerCase().includes(normalizedSearchQuery))
+      const descMatch = product.description?.toLowerCase().includes(normalizedSearchQuery)
+      return Boolean(nameMatch || tagMatch || descMatch)
+    })
+  }, [collectionProducts, normalizedSearchQuery])
 
   const nestedCollections = useMemo(
     () => orderedEntries
@@ -582,6 +605,38 @@ export function CollectionDetail({
     }
   }
 
+  // Accepts a product page link (".../product/<slug>") or a bare slug/ID.
+  const handleRequestAddProduct = async () => {
+    if (!userAccount || !addProductRef.trim()) return
+    setAddProductError('')
+    setIsSubmittingAddProduct(true)
+    try {
+      const lastSegment = addProductRef.trim().split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop() || ''
+      const product = await APIService.getProduct(decodeURIComponent(lastSegment))
+      if (!product) {
+        setAddProductError('Product not found. Paste a product page link or ID.')
+        return
+      }
+      await APIService.createUserRequest({
+        userId: userAccount.id,
+        userName: userAccount.username || userAccount.displayName || 'unknown-user',
+        userAvatarUrl: userAccount.avatarUrl,
+        type: 'collection-add-product',
+        reason: requestReason.trim() || `Please add ${product.name} to ${collection.name}.`,
+        collectionId: collection.id,
+        productId: product.id,
+      })
+      setAddProductRef('')
+      setRequestReason('')
+      notify.success('Request sent to the collection’s editors')
+    } catch (error) {
+      const apiError = error as { data?: { detail?: string }; message?: string }
+      setAddProductError(apiError.data?.detail || apiError.message || 'Failed to send request.')
+    } finally {
+      setIsSubmittingAddProduct(false)
+    }
+  }
+
   const handleRemoveNestedCollection = async (sourceIndex: number) => {
     if (!canManageCollectionProducts) {
       return
@@ -841,11 +896,37 @@ export function CollectionDetail({
                 <p className="text-xs text-muted-foreground">
                   This adds a collaborator request to the admin request queue for owner/admin review.
                 </p>
+
+                <label htmlFor="add-product-request-ref" className="text-sm font-medium block pt-2">
+                  Request a product be added
+                </label>
+                <Input
+                  id="add-product-request-ref"
+                  value={addProductRef}
+                  onChange={(event) => setAddProductRef(event.target.value)}
+                  placeholder="Product page link or ID"
+                  aria-describedby={addProductError ? 'add-product-error' : undefined}
+                />
+                <Button
+                  variant="outline"
+                  disabled={isSubmittingAddProduct || !addProductRef.trim()}
+                  onClick={handleRequestAddProduct}
+                >
+                  Request to add product
+                </Button>
+                {addProductError && (
+                  <p id="add-product-error" className="text-sm text-destructive" role="alert">
+                    {addProductError}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  The optional reason above is sent with the request. You won't become a collaborator.
+                </p>
               </div>
             )}
 
             {collaboratorError && (
-              <p id="collaborator-error" className="mt-2 text-sm text-destructive" role="status">
+              <p id="collaborator-error" className="mt-2 text-sm text-destructive" role="alert">
                 {collaboratorError}
               </p>
             )}
@@ -865,11 +946,80 @@ export function CollectionDetail({
         </div>
       ) : (
         <div>
-          <h2 className="text-xl font-semibold mb-4">
-            Products ({collectionProducts.length}{isLoading ? '…' : ''})
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
+            <h2 className="text-xl font-semibold">
+              Products ({collectionProducts.length}{isLoading ? '…' : ''})
+            </h2>
+            <div role="search" aria-label="Search within collection" className="w-full sm:w-80">
+              <label htmlFor="collection-search" className="block text-sm font-medium mb-1">
+                Search within this collection
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <MagnifyingGlass
+                    size={16}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    ref={collectionSearchInputRef}
+                    id="collection-search"
+                    type="search"
+                    value={collectionSearchQuery}
+                    onChange={(event) => setCollectionSearchQuery(event.target.value)}
+                    placeholder="Filter by name or tag..."
+                    className="pl-9"
+                  />
+                </div>
+                {collectionSearchQuery && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setCollectionSearchQuery('')
+                      collectionSearchInputRef.current?.focus()
+                    }}
+                  >
+                    <X size={14} aria-hidden="true" className="mr-1" />
+                    Clear search
+                  </Button>
+                )}
+              </div>
+              <p
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className={normalizedSearchQuery ? 'text-xs text-muted-foreground mt-1' : 'sr-only'}
+              >
+                {normalizedSearchQuery
+                  ? `${filteredCollectionProducts.length} of ${collectionProducts.length} ${collectionProducts.length === 1 ? 'item' : 'items'} shown`
+                  : ''}
+              </p>
+            </div>
+          </div>
+          {normalizedSearchQuery && filteredCollectionProducts.length === 0 ? (
+            <div className="text-center py-12 border border-dashed border-border rounded-lg">
+              <p className="text-base font-medium mb-2">
+                No products match &ldquo;{collectionSearchQuery.trim()}&rdquo;
+              </p>
+              <p className="text-sm text-muted-foreground mb-4">
+                Try a different name or tag, or clear the search to see all {collectionProducts.length} items.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCollectionSearchQuery('')
+                  collectionSearchInputRef.current?.focus()
+                }}
+              >
+                Clear search
+              </Button>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {collectionProducts.map((product) => (
+            {filteredCollectionProducts.map((product) => (
               <div key={product.id} className="relative">
                 <ProductCard
                   product={product}
@@ -896,6 +1046,7 @@ export function CollectionDetail({
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 

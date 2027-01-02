@@ -56,6 +56,7 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
   const [lastScrape, _setLastScrape] = useState<number | null>(null)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
   const [editForm, setEditForm] = useState<Partial<Product>>({})
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
   const [deleteSourceDialog, setDeleteSourceDialog] = useState(false)
   const [sourceToDelete, setSourceToDelete] = useState<string | null>(null)
   const [debugInfo, setDebugInfo] = useState<ScraperDebugInfo[]>([])
@@ -345,25 +346,37 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
    * Handle product edit save
    * Updates product and tracks who made the edit with timestamp
    */
-  const handleSaveEdit = () => {
-    if (!editingProduct) return
-    
-    // Update the product with admin metadata
-    const updatedProducts = products.map(p => 
-      p.id === editingProduct.id 
-        ? { 
-            ...p, 
-            ...editForm,
-            lastEditedAt: Date.now(), // Track when edit occurred
-            lastEditedBy: 'admin', // Track that admin made the edit
-          }
-        : p
-    )
-    
-    onProductsUpdate(updatedProducts)
-    setEditingProduct(null)
-    setEditForm({})
-    notify.success('Product updated successfully')
+  const handleSaveEdit = async () => {
+    if (!editingProduct || isSavingEdit) return
+
+    setIsSavingEdit(true)
+    try {
+      // Persist first; only update local state and close once the backend accepted the edit.
+      const saved = await APIService.updateProduct(editingProduct.id, editForm, currentUserId)
+
+      const updatedProducts = products.map(p =>
+        p.id === editingProduct.id
+          ? {
+              ...p,
+              ...editForm,
+              ...(saved ?? {}),
+              lastEditedAt: Date.now(), // Track when edit occurred
+              lastEditedBy: 'admin', // Track that admin made the edit
+            }
+          : p
+      )
+
+      onProductsUpdate(updatedProducts)
+      setEditingProduct(null)
+      setEditForm({})
+      notify.success('Product updated successfully')
+    } catch (error) {
+      console.error('[ScraperManager.handleSaveEdit] Failed to update product:', error)
+      const errorMessage = error instanceof Error ? error.message : String(error)
+      notify.error(`Failed to update product: ${errorMessage}`)
+    } finally {
+      setIsSavingEdit(false)
+    }
   }
 
   const handleDeleteProduct = async (productId: string) => {
@@ -1093,81 +1106,74 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
                 }
                 
                 try {
-                  if (sourceToDelete === 'User-Submitted') {
-                    const isSystemOwned = (product: { createdBy?: string; submittedBy?: string }) =>
-                      product.createdBy === 'system' || product.submittedBy === 'system'
+                  const normalizeSource = (value: string) => value.replace(/^scraped-/, '').trim().toLowerCase()
+                  const normalizedSourceToDelete = normalizeSource(sourceToDelete || '')
+                  const productsToDelete = products.filter(
+                    p => typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete,
+                  )
+                  const count = productsToDelete.length
 
-                    const productsToDelete = products.filter(p => !isSystemOwned(p))
-                    
-                    await Promise.all(
-                      productsToDelete.map(p => APIService.deleteProduct(p.id))
-                    )
-                    
-                    const updatedProducts = products.filter(isSystemOwned)
-                    onProductsUpdate(updatedProducts)
-                    notify.success('Deleted products from selected source')
-                  } else {
-                    const normalizeSource = (value: string) => value.replace(/^scraped-/, '').trim().toLowerCase()
-                    const normalizedSourceToDelete = normalizeSource(sourceToDelete || '')
-                    const productsToDelete = products.filter(
-                      p => typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete,
-                    )
-                    const count = productsToDelete.length
+                  console.log(`[ScraperManager] Deleting ${count} currently loaded products from source: ${sourceToDelete}`)
+                  
+                  try {
+                    const result = await APIService.deleteProductsBySource(sourceToDelete, { includeBanned: true })
+                    console.log(`[ScraperManager] ✅ Bulk delete SUCCESS - Backend deleted ${result.deletedCount} products, reloading all products...`)
 
-                    console.log(`[ScraperManager] Deleting ${count} currently loaded products from source: ${sourceToDelete}`)
+                    if (result.deletedCount === 0 && count > 0) {
+                      // The backend matched nothing even though matching products are loaded.
+                      // Don't claim success, and don't change the list.
+                      notify.error('No products were deleted. Please refresh and try again.')
+                      setDeleteSourceDialog(false)
+                      setSourceToDelete(null)
+                      return
+                    }
+                    
+                    // Reload ALL products from backend to reflect the deletion
+                    // The backend deleted everything, but we only had a paginated subset
+                    try {
+                      const allProducts = await APIService.getAllProducts({ includeBanned: true })
+                      onProductsUpdate(allProducts)
+                      notify.success('Deleted products from selected source')
+                    } catch (reloadError) {
+                      console.warn('[ScraperManager] Failed to reload products, using local filter:', reloadError)
+                      // Fallback: filter locally if reload fails
+                      const updatedProducts = products.filter(
+                        p => !(typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete),
+                      )
+                      onProductsUpdate(updatedProducts)
+                      notify.success('Deleted products from selected source')
+                    }
+                  } catch (apiError) {
+                    console.error('[ScraperManager] API deleteProductsBySource FAILED, falling back to filter-based bulk delete')
+                    console.error('Error details:', apiError)
+                    console.error('Error message:', apiError instanceof Error ? apiError.message : String(apiError))
+
+                    // Use the new filter-based bulk delete: pass source filter directly to backend
+                    // The backend will find and delete all products matching this source without needing IDs
+                    console.log(`[ScraperManager] Fallback: using filter-based bulk delete for source: ${sourceToDelete}`)
                     
                     try {
-                      const result = await APIService.deleteProductsBySource(sourceToDelete)
-                      console.log(`[ScraperManager] ✅ Bulk delete SUCCESS - Backend deleted ${result.deletedCount} products, reloading all products...`)
-                      
-                      // Reload ALL products from backend to reflect the deletion
-                      // The backend deleted everything, but we only had a paginated subset
+                      const result = await APIService.deleteProductsByFilters({
+                        source: sourceToDelete || '',
+                        includeBanned: true
+                      })
+                      console.log(`[ScraperManager] ✅ Fallback filter-based delete complete: ${result.deletedCount} products deleted from source: ${sourceToDelete}`)
+
+                      // Reload all products from backend to reflect the deletion
                       try {
                         const allProducts = await APIService.getAllProducts({ includeBanned: true })
                         onProductsUpdate(allProducts)
-                        notify.success('Deleted products from selected source')
                       } catch (reloadError) {
-                        console.warn('[ScraperManager] Failed to reload products, using local filter:', reloadError)
-                        // Fallback: filter locally if reload fails
+                        console.warn('[ScraperManager] Failed to reload products after fallback delete, using local filter:', reloadError)
                         const updatedProducts = products.filter(
                           p => !(typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete),
                         )
                         onProductsUpdate(updatedProducts)
-                        notify.success('Deleted products from selected source')
                       }
-                    } catch (apiError) {
-                      console.error('[ScraperManager] API deleteProductsBySource FAILED, falling back to filter-based bulk delete')
-                      console.error('Error details:', apiError)
-                      console.error('Error message:', apiError instanceof Error ? apiError.message : String(apiError))
-                      console.error('Full error object:', JSON.stringify(apiError, null, 2))
-
-                      // Use the new filter-based bulk delete: pass source filter directly to backend
-                      // The backend will find and delete all products matching this source without needing IDs
-                      console.log(`[ScraperManager] Fallback: using filter-based bulk delete for source: ${sourceToDelete}`)
-                      
-                      try {
-                        const result = await APIService.deleteProductsByFilters({
-                          source: sourceToDelete || '',
-                          includeBanned: true
-                        })
-                        console.log(`[ScraperManager] ✅ Fallback filter-based delete complete: ${result.deletedCount} products deleted from source: ${sourceToDelete}`)
-
-                        // Reload all products from backend to reflect the deletion
-                        try {
-                          const allProducts = await APIService.getAllProducts({ includeBanned: true })
-                          onProductsUpdate(allProducts)
-                        } catch (reloadError) {
-                          console.warn('[ScraperManager] Failed to reload products after fallback delete, using local filter:', reloadError)
-                          const updatedProducts = products.filter(
-                            p => !(typeof p.source === 'string' && normalizeSource(p.source) === normalizedSourceToDelete),
-                          )
-                          onProductsUpdate(updatedProducts)
-                        }
-                        notify.success('Deleted products from selected source')
-                      } catch (filterError) {
-                        console.error('[ScraperManager] ❌ Fallback filter-based delete also failed:', filterError)
-                        throw filterError
-                      }
+                      notify.success('Deleted products from selected source')
+                    } catch (filterError) {
+                      console.error('[ScraperManager] ❌ Fallback filter-based delete also failed:', filterError)
+                      throw filterError
                     }
                   }
                   setDeleteSourceDialog(false)
@@ -1248,11 +1254,11 @@ export function ScraperManager({ products, onProductsUpdate, role = 'user', curr
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingProduct(null)}>
+            <Button variant="outline" onClick={() => setEditingProduct(null)} disabled={isSavingEdit}>
               Cancel
             </Button>
-            <Button onClick={handleSaveEdit}>
-              Save Changes
+            <Button onClick={handleSaveEdit} disabled={isSavingEdit}>
+              {isSavingEdit ? 'Saving…' : 'Save Changes'}
             </Button>
           </DialogFooter>
         </DialogContent>

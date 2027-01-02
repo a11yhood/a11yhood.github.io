@@ -1551,12 +1551,20 @@ export class APIService {
     }
   }
 
-  static async deleteProductsBySource(source: string): Promise<{ deletedCount: number }> {
+  /**
+   * Delete every product from a source (admin only). Pass `includeBanned` to remove banned
+   * products too; the backend skips them by default, which would leave them behind.
+   */
+  static async deleteProductsBySource(
+    source: string,
+    options: { includeBanned?: boolean } = {},
+  ): Promise<{ deletedCount: number }> {
     logger.debug('[API.deleteProductsBySource] Starting bulk delete for source:', source)
     
     // Backend expects 'source' as a query parameter
     const params = new URLSearchParams()
     params.set('source', source)
+    if (options.includeBanned) params.set('include_banned', 'true')
     const endpoint = `/products/bulk-delete?${params.toString()}`
     
     logger.debug('[API.deleteProductsBySource] Request details:', {
