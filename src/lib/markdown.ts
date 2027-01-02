@@ -39,8 +39,11 @@ const renderer: Partial<RendererObject> = {
 
   link({ href, title, tokens }) {
     const text = this.parser.parseInline(tokens)
-    const titleAttr = title ? ` title="${title}"` : ''
-    return `<a href="${href}" class="text-primary underline hover:text-primary/80 transition-colors"${titleAttr} target="_blank" rel="noopener noreferrer">${text}</a>`
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
+    const isExternal = /^https?:\/\//i.test(href || '')
+    const externalAttrs = isExternal ? ' target="_blank" rel="noopener noreferrer"' : ''
+    const srOnly = isExternal ? '<span class="sr-only"> (opens in a new tab)</span>' : ''
+    return `<a href="${href}" class="text-primary underline hover:text-primary/80 transition-colors"${titleAttr}${externalAttrs}>${text}${srOnly}</a>`
   },
 
   list({ ordered, items }) {
@@ -93,7 +96,28 @@ const renderer: Partial<RendererObject> = {
   },
 
   table({ header, rows }) {
-    return `<div class="overflow-x-auto my-4"><table class="min-w-full border-collapse border border-border">${header}${rows}</table></div>`
+    const headerCells = header
+      .map((cell) => {
+        const content = this.parser.parseInline(cell.tokens)
+        const alignClass =
+          cell.align === 'center' ? ' text-center' : cell.align === 'right' ? ' text-right' : ' text-left'
+        return `<th scope="col" class="border border-border px-4 py-2 bg-muted font-semibold${alignClass}">${content}</th>`
+      })
+      .join('')
+    const bodyRows = rows
+      .map((row) => {
+        const cells = row
+          .map((cell) => {
+            const content = this.parser.parseInline(cell.tokens)
+            const alignClass =
+              cell.align === 'center' ? ' text-center' : cell.align === 'right' ? ' text-right' : ''
+            return `<td class="border border-border px-4 py-2${alignClass}">${content}</td>`
+          })
+          .join('')
+        return `<tr>${cells}</tr>`
+      })
+      .join('')
+    return `<div class="overflow-x-auto my-4"><table class="min-w-full border-collapse border border-border"><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>`
   },
 
   tablerow({ text }) {
@@ -102,10 +126,11 @@ const renderer: Partial<RendererObject> = {
 
   tablecell({ text, header }) {
     const tag = header ? 'th' : 'td'
+    const scopeAttr = header ? ' scope="col"' : ''
     const className = header 
       ? 'border border-border px-4 py-2 bg-muted font-semibold text-left' 
       : 'border border-border px-4 py-2'
-    return `<${tag} class="${className}">${text}</${tag}>`
+    return `<${tag}${scopeAttr} class="${className}">${text}</${tag}>`
   },
 }
 
@@ -126,7 +151,10 @@ export function renderMarkdown(markdown: string): string {
   try {
     const rawHtml = marked.parse(markdown, { async: false }) as string
     // Blog/content markdown can be user-authored; sanitize before dangerouslySetInnerHTML.
-    return DOMPurify.sanitize(rawHtml, { USE_PROFILES: { html: true } })
+    return DOMPurify.sanitize(rawHtml, {
+      USE_PROFILES: { html: true },
+      ADD_ATTR: ['target', 'rel', 'scope'],
+    })
   } catch (error) {
     console.error('Error rendering markdown:', error)
     return `<p class="text-destructive">Error rendering content</p>`
