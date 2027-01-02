@@ -25,6 +25,25 @@ type BlogPostEditorProps = {
 
 const MAX_EXCERPT_LENGTH = 1000
 
+const DIRECT_IMAGE_EXTENSION_RE = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)(\?.*)?$/i
+
+function looksLikeWebPageNotImage(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.toLowerCase()
+    const path = parsed.pathname.toLowerCase()
+    if (DIRECT_IMAGE_EXTENSION_RE.test(path)) return false
+    if ((host === 'www.flickr.com' || host === 'flickr.com') && path.includes('/photos/')) return true
+    if ((host === 'imgur.com' || host === 'www.imgur.com') && (path.startsWith('/a/') || path.startsWith('/gallery/'))) return true
+    if (host === 'drive.google.com' && path.includes('/file/')) return true
+    if (host === 'github.com' && path.includes('/blob/')) return true
+    if (path.endsWith('/lightbox/') || path.endsWith('/lightbox')) return true
+    return false
+  } catch {
+    return false
+  }
+}
+
 function formatPublishDate(value?: string | number): string {
   if (!value) return ''
   const date = new Date(value)
@@ -78,6 +97,8 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
   const [imageUrlInput, setImageUrlInput] = useState('')
   const [imageAltInput, setImageAltInput] = useState('')
   const [headerImageUrlInput, setHeaderImageUrlInput] = useState('')
+  const [headerImageLoadError, setHeaderImageLoadError] = useState(false)
+  const [headerImageUrlWarning, setHeaderImageUrlWarning] = useState('')
 
   // Backend now normalizes images; `headerImage` should be an http(s) URL or data URL already
 
@@ -90,6 +111,15 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
         notify.error('Please provide an http/https image URL')
         return
       }
+      if (looksLikeWebPageNotImage(url)) {
+        const msg =
+          'That URL looks like a webpage rather than a direct image file (for example, a Flickr photo page instead of a direct .jpg/.png link). Copy the direct image address or upload the file instead.'
+        setHeaderImageUrlWarning(msg)
+        notify.error(msg)
+        return
+      }
+      setHeaderImageUrlWarning('')
+      setHeaderImageLoadError(false)
       setHeaderImage(url)
       setHeaderImageUrlInput('')
       notify.success('Header image URL set')
@@ -172,6 +202,12 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
       const parsed = new URL(url)
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
         notify.error('Please provide an http/https image URL')
+        return
+      }
+      if (looksLikeWebPageNotImage(url)) {
+        notify.error(
+          'That URL looks like a webpage rather than a direct image file. Use a direct image URL (such as a .jpg or .png link) so the image displays instead of only alt text.'
+        )
         return
       }
     } catch {
@@ -569,15 +605,23 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
               <div className="mb-4 relative">
                 <img
                   src={headerImage}
-                  alt="Header preview"
+                  alt={headerImageAlt || 'Header preview'}
                   className="w-full h-48 object-cover rounded-lg"
+                  onLoad={() => setHeaderImageLoadError(false)}
+                  onError={() => setHeaderImageLoadError(true)}
                 />
+                {headerImageLoadError && (
+                  <p role="alert" className="text-sm text-destructive mt-2">
+                    This image could not be loaded. Make sure the URL points directly to an image file (for example, .jpg, .png, or .webp) rather than a webpage, or upload the image directly.
+                  </p>
+                )}
                 <Button
                   variant="destructive"
                   size="sm"
                   onClick={() => {
                     setHeaderImage('')
                     setHeaderImageAlt('')
+                    setHeaderImageLoadError(false)
                   }}
                   className="absolute top-2 right-2"
                 >
@@ -616,6 +660,9 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
 
             <div className="space-y-1">
               <Label htmlFor="header-image-url">Set by URL</Label>
+              <p id="header-image-url-help" className="text-xs text-muted-foreground">
+                Use a direct image link (such as .jpg, .png, or .webp), not a webpage link.
+              </p>
               <div className="flex gap-2">
                 <Input
                   id="header-image-url"
@@ -624,8 +671,12 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
                   autoComplete="off"
                   placeholder="https://example.com/image.jpg"
                   value={headerImageUrlInput}
-                  onChange={(e) => setHeaderImageUrlInput(e.target.value)}
+                  onChange={(e) => {
+                    setHeaderImageUrlInput(e.target.value)
+                    if (headerImageUrlWarning) setHeaderImageUrlWarning('')
+                  }}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSetHeaderImageFromUrl() } }}
+                  aria-describedby={`header-image-url-help${headerImageUrlWarning ? ' header-image-url-warning' : ''}`}
                 />
                 <Button
                   type="button"
@@ -636,6 +687,11 @@ export function BlogPostEditor({ post, authorName, authorId, onSave, onCancel }:
                   Set
                 </Button>
               </div>
+              {headerImageUrlWarning && (
+                <p id="header-image-url-warning" role="alert" className="text-sm text-destructive mt-1">
+                  {headerImageUrlWarning}
+                </p>
+              )}
             </div>
 
             {headerImage && (
